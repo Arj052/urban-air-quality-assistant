@@ -7,7 +7,7 @@ follow-up questions using the same live data.
 
 ![CI](https://github.com/Arj052/urban-air-quality-assistant/actions/workflows/ci.yml/badge.svg)
 
-![AirWise on desktop: Delhi at AQI 195 on a clear night, with the live city scene showing haze and a person in an N95 mask, and the weather strip below](docs/screenshot-desktop.png)
+![AirWise on desktop: Delhi at AQI 197 on a clear night, with the live city scene showing haze and a person in an N95 mask, and the weather strip below](docs/screenshot-desktop.png)
 
 <img src="docs/screenshot-mobile.png" alt="AirWise on a phone: the same Delhi reading, scene and weather stacked in one column" width="300">
 
@@ -254,7 +254,7 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
   coordinates rounded to ~1 km so nearby users share entries. Concurrent identical requests share
   one upstream call. HTTP `Cache-Control` lets browsers and CDNs reuse responses.
 - **Lean frontend:** no framework and no bundle. Native ES modules, two self-hosted variable
-  fonts (34 KB and 129 KB), and gzip compression. The illustration and icons are inline SVG, so
+  fonts (34 KB and 50 KB), and gzip compression. The illustration and icons are inline SVG, so
   the scene costs no image downloads, and its animations only move `transform` and `opacity`.
 - **LLM cost control:** low effort, bounded output, a 10/min chat rate limit, and only the last
   8 turns of history are sent. The chat stream is never buffered, so the first words appear
@@ -281,7 +281,8 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
   when the visitor hasn't asked for reduced motion. Also respects `prefers-color-scheme` and
   forced-colours mode. The layout works on a 375 px phone with no horizontal scrolling.
 - Typefaces: **Atkinson Hyperlegible Next** for body text, designed by the Braille Institute for
-  low-vision readers, and **Bricolage Grotesque** for headings and numbers.
+  low-vision readers, and **Unbounded** for headings and numbers, including a giant, low-opacity
+  repeat of the current AQI category behind the reading.
 
 ## Assumptions and limitations
 
@@ -308,7 +309,7 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 
 - Air-quality, weather and geocoding data: [Open-Meteo](https://open-meteo.com/) (Copernicus CAMS, CC BY 4.0)
 - AQI categories and activity guidance: US EPA AirNow. Guideline values: WHO Global Air Quality Guidelines (2021)
-- Fonts: Atkinson Hyperlegible Next and Bricolage Grotesque (SIL Open Font License, see
-  `public/fonts/OFL-LICENSE.txt` and `public/fonts/BRICOLAGE-OFL-LICENSE.txt`)
+- Fonts: Atkinson Hyperlegible Next and Unbounded (SIL Open Font License, see
+  `public/fonts/OFL-LICENSE.txt` and `public/fonts/UNBOUNDED-OFL-LICENSE.txt`)
 - The city scene, the person and the icon set were drawn for AirWise as hand-written SVG.
 - Licensed under the [MIT License](LICENSE).

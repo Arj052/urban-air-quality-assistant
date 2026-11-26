@@ -9,12 +9,11 @@
 }
 
 @font-face {
-  font-family: 'Bricolage Grotesque';
+  font-family: 'Unbounded Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  font-stretch: 75% 100%;
-  src: url('/fonts/bricolage-grotesque-latin-standard-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  src: url('/fonts/unbounded-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 /* ---------- Tokens ---------- */
@@ -50,7 +49,7 @@
   --aqi-hazardous: #7e0023;
 
   --font: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --display: 'Bricolage Grotesque', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --display: 'Unbounded Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   --step--1: 0.875rem;
   --step-0: 1.0625rem;
   --step-1: 1.25rem;
@@ -657,11 +656,31 @@ body:not([data-air='none']) .hero::before {
 }
 
 .hero__info {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-3);
+}
+
+/* A giant, near-silent repeat of the category name behind the reading: a poster, not a stat card. */
+.hero__ghost {
+  position: absolute;
+  left: -0.05em;
+  top: -0.4rem;
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(4rem, 17vw, 10.5rem);
+  font-weight: 700;
+  line-height: 0.76;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--cat-glow);
+  opacity: 0.13;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 
 .hero__reading {
@@ -677,11 +696,11 @@ body:not([data-air='none']) .hero::before {
 
 .hero__headline {
   max-width: 11ch;
+  font-family: var(--display);
   font-size: clamp(2.6rem, 6vw, 4.4rem);
-  font-weight: 760;
-  font-stretch: 90%;
-  line-height: 0.98;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
 }
 
 .hero__lead {
@@ -1088,12 +1107,11 @@ body:not([data-air='none']) .hero::before {
   }
 
   .panel--profile,
-  .panel--weather {
+  .feature-band {
     grid-column: span 5;
   }
 
-  .panel--advice[hidden] + .panel--profile,
-  .panel--forecast:has(+ .panel--weather[hidden]) {
+  .panel--advice[hidden] + .panel--profile {
     grid-column: span 12;
   }
 }
@@ -1116,22 +1134,36 @@ body:not([data-air='none']) .hero::before {
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
   background: var(--surface);
+  transition: border-color 220ms ease;
+}
+
+.panel:hover {
+  border-color: color-mix(in srgb, var(--cat, var(--accent)) 55%, var(--rule));
 }
 
 .panel__title {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px dashed var(--rule);
   font-size: 1.45rem;
   font-weight: 720;
   letter-spacing: -0.01em;
 }
 
 .panel__title .icon {
-  width: 1.6rem;
-  height: 1.6rem;
-  color: var(--accent);
+  flex-shrink: 0;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0.55rem;
+  border-radius: 50%;
+  background: var(--cat, var(--accent-soft));
+  color: var(--cat-ink, var(--accent));
+  transition:
+    background 700ms ease,
+    color 700ms ease;
 }
 
 .panel__hint {
@@ -1485,12 +1517,43 @@ thead th {
   background: var(--aqi-unhealthy);
 }
 
-/* ---------- Weather and the air ---------- */
-.panel--weather {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule));
+/* ---------- The dark band: weather-and-air + pollutants, lit by the current category ---------- */
+.feature-band {
+  --ink: var(--frame-ink);
+  --ink-muted: var(--frame-muted);
+  --rule: var(--frame-rule);
+  --accent-soft: rgb(255 255 255 / 0.1);
+
+  display: grid;
+  gap: var(--space-5);
+  padding: clamp(1.1rem, 2.2vw, 1.6rem);
+  border-radius: var(--radius-m);
+  background: var(--frame);
+  color: var(--ink);
 }
 
+.feature-band .panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.feature-band .panel:hover {
+  border-color: transparent;
+}
+
+.feature-band .panel + .panel {
+  padding-top: var(--space-5);
+  border-top: 1px dashed var(--rule);
+}
+
+@media (prefers-color-scheme: dark) {
+  .feature-band {
+    border: 1px solid var(--frame-rule);
+  }
+}
+
+/* ---------- Weather and the air ---------- */
 .notes {
   display: grid;
   gap: var(--space-3);
@@ -1968,6 +2031,10 @@ body:is([data-air='very_unhealthy'], [data-air='hazardous']) .char__eyes-open {
     animation: spin 60s linear infinite;
   }
 
+  .hero__ghost {
+    animation: ghostDrift 24s ease-in-out infinite alternate;
+  }
+
   .cloud {
     animation: drift 40s ease-in-out infinite alternate;
   }
@@ -2084,6 +2151,15 @@ body:is([data-air='very_unhealthy'], [data-air='hazardous']) .char__eyes-open {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes ghostDrift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(1.2%);
   }
 }
 
@@ -2230,6 +2306,10 @@ body:is([data-air='very_unhealthy'], [data-air='hazardous']) .char__eyes-open {
 }
 
 @media (forced-colors: active) {
+  .hero__ghost {
+    display: none;
+  }
+
   .ribbon__bar,
   .ratio__fill,
   .legend li::before,

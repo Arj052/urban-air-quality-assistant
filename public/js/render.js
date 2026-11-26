@@ -168,6 +168,7 @@ export function renderReading(doc, report, placeName) {
   byId(doc, 'aqi-value').textContent = String(report.aqi);
   byId(doc, 'aqi-category').textContent = report.category.label;
   byId(doc, 'aqi-summary').textContent = report.category.summary;
+  byId(doc, 'hero-ghost').textContent = report.category.label;
 
   const dominant = report.dominantPollutant;
   const reading = dominant ? report.pollutants.find((p) => p.id === dominant.id) : undefined;

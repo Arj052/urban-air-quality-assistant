@@ -21,7 +21,7 @@
     />
     <link
       rel="preload"
-      href="/fonts/bricolage-grotesque-latin-standard-normal.woff2"
+      href="/fonts/unbounded-latin-wght-normal.woff2"
       as="font"
       type="font/woff2"
       crossorigin
@@ -211,6 +211,7 @@
         aria-labelledby="reading-title"
       >
         <div class="hero__info">
+          <p id="hero-ghost" class="hero__ghost" aria-hidden="true"></p>
           <div id="empty-state" class="hero__empty">
             <h1 id="reading-title" class="hero__headline">See the air you're breathing</h1>
             <p class="hero__lead">
@@ -809,51 +810,53 @@
             </details>
           </section>
 
-          <section
-            id="weather-insights"
-            class="panel panel--weather"
-            aria-labelledby="weather-insights-title"
-            hidden
-          >
-            <h2 id="weather-insights-title" class="panel__title">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wind" /></svg>
-              Weather and the air
-            </h2>
-            <p class="panel__hint">How today's weather is shaping the air you breathe.</p>
-            <ul id="weather-notes" class="notes"></ul>
-          </section>
-          <section
-            id="pollutants"
-            class="panel panel--pollutants"
-            aria-labelledby="pollutants-title"
-            hidden
-          >
-            <h2 id="pollutants-title" class="panel__title">
-              <svg class="icon" aria-hidden="true" focusable="false">
-                <use href="#i-particles" />
-              </svg>
-              What's in the air
-            </h2>
-            <p class="panel__hint">
-              Current levels compared with the World Health Organization's 2021 guidelines.
-            </p>
-            <div class="table-scroll">
-              <table class="pollutant-table">
-                <caption class="visually-hidden">
-                  Pollutant concentrations compared with WHO guidelines
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Pollutant</th>
-                    <th scope="col">Now (µg/m³)</th>
-                    <th scope="col">WHO guideline</th>
-                    <th scope="col">Compared</th>
-                  </tr>
-                </thead>
-                <tbody id="pollutant-rows"></tbody>
-              </table>
-            </div>
-          </section>
+          <div class="feature-band">
+            <section
+              id="weather-insights"
+              class="panel panel--weather"
+              aria-labelledby="weather-insights-title"
+              hidden
+            >
+              <h2 id="weather-insights-title" class="panel__title">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wind" /></svg>
+                Weather and the air
+              </h2>
+              <p class="panel__hint">How today's weather is shaping the air you breathe.</p>
+              <ul id="weather-notes" class="notes"></ul>
+            </section>
+            <section
+              id="pollutants"
+              class="panel panel--pollutants"
+              aria-labelledby="pollutants-title"
+              hidden
+            >
+              <h2 id="pollutants-title" class="panel__title">
+                <svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="#i-particles" />
+                </svg>
+                What's in the air
+              </h2>
+              <p class="panel__hint">
+                Current levels compared with the World Health Organization's 2021 guidelines.
+              </p>
+              <div class="table-scroll">
+                <table class="pollutant-table">
+                  <caption class="visually-hidden">
+                    Pollutant concentrations compared with WHO guidelines
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Pollutant</th>
+                      <th scope="col">Now (µg/m³)</th>
+                      <th scope="col">WHO guideline</th>
+                      <th scope="col">Compared</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pollutant-rows"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </div>
 
         <aside id="assistant" class="assistant" aria-labelledby="assistant-title">
