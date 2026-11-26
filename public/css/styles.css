@@ -37,7 +37,7 @@
   /* The dark frame around the live scene. */
   --frame: #111a21;
   --frame-ink: #f3eee6;
-  --frame-muted: #aab5bd;
+  --frame-muted: #bac3c9;
   --frame-rule: #2b3842;
   --frame-focus: #a9bcff;
 
@@ -75,6 +75,19 @@
   --cat-glow: var(--frame-ink);
   --haze: transparent;
   --haze-o: 0;
+  /* Colour the AQI panel takes on; the frame itself until a reading arrives. */
+  --hero-tint: var(--frame);
+}
+
+/* Registered so the panel colour fades from one AQI category to the next. */
+@property --hero-tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #111a21;
+}
+
+body {
+  transition: --hero-tint 900ms ease;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -96,11 +109,13 @@
 }
 
 body[data-air='good'] {
+  --hero-tint: #1f8a45;
   --cat: var(--aqi-good);
   --cat-ink: #000;
   --cat-glow: #74e982;
 }
 body[data-air='moderate'] {
+  --hero-tint: #8a7a10;
   --cat: var(--aqi-moderate);
   --cat-ink: #000;
   --cat-glow: #ffe45c;
@@ -108,6 +123,7 @@ body[data-air='moderate'] {
   --haze-o: 0.22;
 }
 body[data-air='unhealthy_sensitive'] {
+  --hero-tint: #a35418;
   --cat: var(--aqi-sensitive);
   --cat-ink: #000;
   --cat-glow: #ffa24d;
@@ -115,6 +131,7 @@ body[data-air='unhealthy_sensitive'] {
   --haze-o: 0.36;
 }
 body[data-air='unhealthy'] {
+  --hero-tint: #a3202a;
   --cat: var(--aqi-unhealthy);
   --cat-ink: #000;
   --cat-glow: #ff6f62;
@@ -122,6 +139,7 @@ body[data-air='unhealthy'] {
   --haze-o: 0.5;
 }
 body[data-air='very_unhealthy'] {
+  --hero-tint: #6a2e8a;
   --cat: var(--aqi-very-unhealthy);
   --cat-ink: #fff;
   --cat-glow: #cfa2f5;
@@ -129,6 +147,7 @@ body[data-air='very_unhealthy'] {
   --haze-o: 0.62;
 }
 body[data-air='hazardous'] {
+  --hero-tint: #7a1030;
   --cat: var(--aqi-hazardous);
   --cat-ink: #fff;
   --cat-glow: #ff8aa3;
@@ -555,6 +574,10 @@ main [id] {
 
 /* ---------- Hero: a dark frame around a window onto the city ---------- */
 .hero {
+  /* The panel's colour: the frame, tinted by the current AQI category (deeper shades of the
+     EPA colours, so light text keeps its contrast). Fades when the category changes. */
+  --hero-bg: color-mix(in srgb, var(--hero-tint) 45%, var(--frame));
+
   /* Sky, city and scene colours. Defaults: a clear day. */
   --sky-top: #5fa8e0;
   --sky-bottom: #cfe6ef;
@@ -578,7 +601,7 @@ main [id] {
   gap: var(--space-4);
   padding: clamp(0.75rem, 2vw, 1.25rem);
   border-radius: var(--radius-l);
-  background: var(--frame);
+  background: var(--hero-bg);
   color: var(--frame-ink);
   isolation: isolate;
   overflow: hidden;
@@ -591,17 +614,19 @@ main [id] {
   }
 }
 
-/* A soft glow in the colour of the current air, behind the number. */
+/* Depth on top of the tint: a little shade behind the text, more colour towards the corner. */
 .hero::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(
-    38rem 24rem at 14% 24%,
-    color-mix(in srgb, var(--cat-glow) 20%, transparent),
-    transparent 70%
-  );
+  background:
+    radial-gradient(
+      60rem 30rem at 88% 110%,
+      color-mix(in srgb, var(--hero-tint) 35%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(160deg, rgb(0 0 0 / 0.18), transparent 55%);
   opacity: 0;
   transition: opacity 900ms ease;
 }
@@ -838,7 +863,7 @@ body:not([data-air='none']) .hero::before {
   left: calc(var(--pos, 0) * 1%);
   width: 1.15rem;
   height: 1.15rem;
-  border: 3px solid var(--frame);
+  border: 3px solid var(--hero-bg);
   border-radius: 50%;
   background: var(--frame-ink);
   box-shadow: 0 0 0 2px var(--frame-ink);
@@ -891,7 +916,7 @@ body:not([data-air='none']) .hero::before {
   gap: var(--space-2);
   padding: 0.5rem 0.9rem 0.6rem 1rem;
   border-bottom-left-radius: var(--notch);
-  background: var(--frame);
+  background: var(--hero-bg);
   color: var(--frame-ink);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -906,7 +931,7 @@ body:not([data-air='none']) .hero::before {
   background: radial-gradient(
     circle at 0 100%,
     transparent calc(var(--notch) - 0.5px),
-    var(--frame) var(--notch)
+    var(--hero-bg) var(--notch)
   );
 }
 
@@ -937,7 +962,7 @@ body:not([data-air='none']) .hero::before {
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--frame-rule);
   border-radius: calc(var(--radius-l) - 0.6rem);
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(0 0 0 / 0.22);
 }
 
 .wx__now {
