@@ -8,13 +8,21 @@ import {
   barHeight,
   clockTime,
   describeBestWindow,
+  describeScene,
   describeTrend,
   formatConcentration,
+  formatHumidity,
   formatPlaceName,
   formatRatio,
+  formatTemperature,
+  formatUv,
+  formatWind,
   hourOf,
+  isDaytime,
   ratioLevel,
   relativeDay,
+  scalePosition,
+  weatherIcon,
 } from './format.js';
 
 /**
@@ -65,9 +73,20 @@ export function byId(doc, id) {
  *     trend: { direction: 'improving'|'worsening'|'stable', nextAverage: number } | null,
  *     peak: { time: string, aqi: number } | null
  *   },
- *   advice: { riskLevel: string, riskLabel: string, headline: string, recommendations: string[], seekHelp: string }
+ *   advice: { riskLevel: string, riskLabel: string, headline: string, recommendations: string[], seekHelp: string },
+ *   weather: Weather | null
  * }} Report
+ * @typedef {{
+ *   temperature: number | null, apparentTemperature: number | null, humidity: number | null,
+ *   windSpeed: number | null, windDirection: number | null, uvIndex: number | null, isDay: boolean,
+ *   condition: { id: import('./format.js').SkyId, label: string } | null,
+ *   uv: { level: string, label: string } | null,
+ *   windFrom: string | null,
+ *   insights: string[]
+ * }} Weather
  */
+
+const NEUTRAL_WEATHER_NOTE = "The weather isn't pushing the air quality up or down right now.";
 
 /**
  * Splits **bold** markers into text and <strong> nodes.
@@ -161,6 +180,73 @@ export function renderReading(doc, report, placeName) {
         : '.';
   }
   byId(doc, 'dominant').textContent = text;
+
+  byId(doc, 'aqi-marker').style.setProperty('--pos', String(scalePosition(report.aqi)));
+  byId(doc, 'hero-levels').replaceChildren(
+    ...report.pollutants
+      .filter((p) => p.id === 'pm2_5' || p.id === 'pm10')
+      .map((p) =>
+        h('div', {}, [
+          h('dt', { text: p.shortName }),
+          h(
+            'dd',
+            {},
+            p.concentration === null
+              ? ['No data']
+              : [formatConcentration(p.concentration), h('span', { text: 'µg/m³' })],
+          ),
+        ]),
+      ),
+  );
+}
+
+/**
+ * Points the illustration at the live conditions: sky and time of day from the weather (or the
+ * local clock when weather is missing). Haze, particles and the person follow body[data-air].
+ * @param {Document} doc
+ * @param {Report} report
+ * @param {string} placeName
+ */
+export function renderScene(doc, report, placeName) {
+  const hero = byId(doc, 'reading');
+  const weather = report.weather;
+  hero.dataset.sky = weather?.condition?.id ?? 'clear';
+  hero.dataset.time = (weather ? weather.isDay : isDaytime(report.observedAt)) ? 'day' : 'night';
+  byId(doc, 'scene').setAttribute(
+    'aria-label',
+    describeScene(report.category.id, weather?.condition?.label ?? null, placeName),
+  );
+  byId(doc, 'scene-caption').textContent =
+    `Drawn from live data at ${clockTime(report.observedAt)}`;
+}
+
+/**
+ * Weather strip in the hero and the "Weather and the air" panel. Both hide without data.
+ * @param {Document} doc
+ * @param {Weather | null} weather
+ */
+export function renderWeather(doc, weather) {
+  byId(doc, 'weather').hidden = weather === null;
+  byId(doc, 'weather-insights').hidden = weather === null;
+  if (!weather) return;
+
+  byId(doc, 'weather-icon').setAttribute(
+    'href',
+    `#${weatherIcon(weather.condition?.id ?? null, weather.isDay)}`,
+  );
+  byId(doc, 'weather-temp').textContent = formatTemperature(weather.temperature);
+  byId(doc, 'weather-condition').textContent = weather.condition?.label ?? 'Conditions unavailable';
+  byId(doc, 'weather-feels').textContent = formatTemperature(weather.apparentTemperature);
+  byId(doc, 'weather-humidity').textContent = formatHumidity(weather.humidity);
+  byId(doc, 'weather-wind').textContent = formatWind(weather.windSpeed, weather.windFrom);
+  const arrow = byId(doc, 'wind-arrow');
+  arrow.toggleAttribute('hidden', weather.windDirection === null);
+  // The arrow points where the wind is going, the opposite of where it comes from.
+  arrow.style.setProperty('--deg', `${((weather.windDirection ?? 0) + 180) % 360}deg`);
+  byId(doc, 'weather-uv').textContent = formatUv(weather.uvIndex, weather.uv);
+
+  const notes = weather.insights.length > 0 ? weather.insights : [NEUTRAL_WEATHER_NOTE];
+  byId(doc, 'weather-notes').replaceChildren(...notes.map((note) => h('li', { text: note })));
 }
 
 /**
@@ -271,7 +357,10 @@ export function renderPollutants(doc, pollutants) {
  */
 export function renderReport(doc, report, placeName) {
   renderReading(doc, report, placeName);
+  renderScene(doc, report, placeName);
+  renderWeather(doc, report.weather);
   renderAdvice(doc, report.advice);
   renderForecast(doc, report);
   renderPollutants(doc, report.pollutants);
+  byId(doc, 'section-nav').hidden = false;
 }

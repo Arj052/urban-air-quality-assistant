@@ -36,6 +36,30 @@ export interface HourlyPoint {
   aqi: number | null;
 }
 
+/** Current weather at the location. Any field can be null when the provider has no value. */
+export interface WeatherReading {
+  /** Local ISO time of the weather reading. */
+  observedAt: string;
+  /** Air temperature at 2 m, °C. */
+  temperature: number | null;
+  /** "Feels like" temperature, °C. */
+  apparentTemperature: number | null;
+  /** Relative humidity, %. */
+  humidity: number | null;
+  /** Wind speed at 10 m, km/h. */
+  windSpeed: number | null;
+  /** Direction the wind blows from, degrees (0 = north). */
+  windDirection: number | null;
+  uvIndex: number | null;
+  /** Cloud cover, %. */
+  cloudCover: number | null;
+  /** Precipitation in the last interval, mm. */
+  precipitation: number | null;
+  isDay: boolean;
+  /** WMO weather interpretation code. */
+  weatherCode: number | null;
+}
+
 /** Raw air-quality data for one location, independent of the data provider. */
 export interface AirQualitySnapshot {
   latitude: number;
@@ -47,4 +71,6 @@ export interface AirQualitySnapshot {
   aqi: number | null;
   pollutants: PollutantReading[];
   hourly: HourlyPoint[];
+  /** Current weather, or null when it could not be fetched (the report still works without it). */
+  weather?: WeatherReading | null;
 }

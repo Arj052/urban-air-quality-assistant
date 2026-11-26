@@ -2,7 +2,7 @@
 /** Entry point: wires the page together. Logic lives in the imported modules. */
 import { ApiError, fetchAirQuality, searchLocations } from './api.js';
 import { Chat } from './chat.js';
-import { airQualityQuery } from './format.js';
+import { airQualityQuery, placeFromQuery, placeQuery } from './format.js';
 import { byId, renderReport, renderSearchResults } from './render.js';
 import { loadState, saveState } from './storage.js';
 
@@ -22,11 +22,38 @@ const loading = byId(doc, 'reading-loading');
 const errorBox = byId(doc, 'reading-error');
 const errorMessage = byId(doc, 'reading-error-message');
 const placeHeading = byId(doc, 'place-name');
+const aqiValue = byId(doc, 'aqi-value');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/**
+ * Counts the big AQI number up from the last value shown. Purely visual: the final value is
+ * already in the DOM, and screen readers get the result through the status message.
+ * @param {number} target
+ */
+function countUp(target) {
+  const from = Number(aqiValue.dataset.shown ?? 0);
+  aqiValue.dataset.shown = String(target);
+  if (reducedMotion.matches || from === target) return;
+  const started = performance.now();
+  const duration = 900;
+  /** @param {number} now */
+  const step = (now) => {
+    const progress = Math.min(1, (now - started) / duration);
+    const eased = 1 - (1 - progress) ** 3;
+    aqiValue.textContent = String(Math.round(from + (target - from) * eased));
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const shareButton = /** @type {HTMLButtonElement} */ (byId(doc, 'share-button'));
+const shareLabel = byId(doc, 'share-label');
 
 const saved = loadState();
 /** @type {{ place: Place | null, profile: Profile, report: unknown, controller: AbortController | null }} */
 const state = {
-  place: saved.place ?? null,
+  // A shared link wins over the place saved on this device.
+  place: placeFromQuery(location.search) ?? saved.place ?? null,
   profile: saved.profile ?? { conditions: [], ageGroup: 'adult', activity: 'walking' },
   report: null,
   controller: null,
@@ -90,6 +117,9 @@ async function loadReport({ focus = false } = {}) {
     });
     state.report = report;
     renderReport(doc, report, place.name);
+    countUp(report.aqi);
+    // Keep the address bar pointing at this place, so the page can be bookmarked or shared.
+    history.replaceState(null, '', `?${placeQuery(place)}`);
     announce(
       `${place.name}: US AQI ${report.aqi}, ${report.category.label}. ${report.advice.riskLabel} risk for you.`,
     );
@@ -190,7 +220,45 @@ searchForm.addEventListener('submit', (event) => {
   void runSearch(searchInput.value);
 });
 searchInput.addEventListener('input', () => showSearchError(''));
+searchInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !resultsWrap.hidden) {
+    resultsWrap.hidden = true;
+    announce('Search results closed.');
+  }
+});
+// "/" jumps to the search box from anywhere on the page, unless you're typing somewhere.
+doc.addEventListener('keydown', (event) => {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) {
+    return;
+  }
+  event.preventDefault();
+  searchInput.focus();
+});
 locateButton.addEventListener('click', locate);
+
+/** @param {string} label */
+function flashShareLabel(label) {
+  shareLabel.textContent = label;
+  setTimeout(() => (shareLabel.textContent = 'Share'), 2500);
+}
+
+shareButton.addEventListener('click', async () => {
+  const url = location.href;
+  try {
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ title: `Air quality in ${state.place?.name ?? 'your area'}`, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    flashShareLabel('Link copied');
+    announce('Link to this place copied.');
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return;
+    announce('Could not share. Copy the address from your browser instead.');
+  }
+});
 byId(doc, 'retry-button').addEventListener('click', () => void loadReport());
 for (const chip of doc.querySelectorAll('.quick-picks .chip')) {
   const button = /** @type {HTMLButtonElement} */ (chip);

@@ -1,7 +1,49 @@
 import type { UserProfile } from '../src/domain/health.js';
-import type { AirQualitySnapshot, HourlyPoint } from '../src/domain/types.js';
+import type { AirQualitySnapshot, HourlyPoint, WeatherReading } from '../src/domain/types.js';
 
 export const OBSERVED_AT = '2026-11-26T16:00';
+
+/** A still, humid, partly cloudy afternoon: the kind of weather that lets smog build up. */
+export function makeWeather(overrides: Partial<WeatherReading> = {}): WeatherReading {
+  return {
+    observedAt: '2026-11-26T16:00',
+    temperature: 21.4,
+    apparentTemperature: 20.8,
+    humidity: 82,
+    windSpeed: 4.3,
+    windDirection: 270,
+    uvIndex: 1.2,
+    cloudCover: 35,
+    precipitation: 0,
+    isDay: true,
+    weatherCode: 2,
+    ...overrides,
+  };
+}
+
+/** Shape of a real Open-Meteo forecast response with `current` weather (trimmed). */
+export function rawWeatherResponse(): Record<string, unknown> {
+  return {
+    latitude: 28.625,
+    longitude: 77.25,
+    timezone: 'Asia/Kolkata',
+    current_units: { time: 'iso8601', temperature_2m: '°C' },
+    current: {
+      time: '2026-11-26T16:00',
+      interval: 900,
+      temperature_2m: 21.4,
+      apparent_temperature: 20.8,
+      relative_humidity_2m: 82,
+      wind_speed_10m: 4.3,
+      wind_direction_10m: 270,
+      uv_index: 1.2,
+      cloud_cover: 35,
+      precipitation: 0,
+      weather_code: 2,
+      is_day: 1,
+    },
+  };
+}
 
 /** A Delhi-like winter day: cleanest mid-morning, worst late evening. Index = hour of day. */
 export const DAILY_CURVE = [
@@ -37,6 +79,7 @@ export function makeSnapshot(overrides: Partial<AirQualitySnapshot> = {}): AirQu
       { id: 'carbon_monoxide', concentration: 1450, aqi: 17 },
     ],
     hourly: makeHourly(),
+    weather: makeWeather(),
     ...overrides,
   };
 }

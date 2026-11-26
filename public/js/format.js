@@ -120,6 +120,139 @@ export function barHeight(aqi) {
   return Math.max(4, Math.min(100, Math.round((aqi / 300) * 100)));
 }
 
+/** Category boundaries of the US AQI; the scale gives each category an equal width. */
+const SCALE_BREAKS = [0, 50, 100, 150, 200, 300, 500];
+
+/**
+ * Position (percent, 0–100) of an AQI value on the six-band colour scale.
+ * @param {number} aqi
+ */
+export function scalePosition(aqi) {
+  const value = Math.max(0, Math.min(500, aqi));
+  const band = Math.max(
+    1,
+    SCALE_BREAKS.findIndex((limit) => value <= limit),
+  );
+  const low = SCALE_BREAKS[band - 1] ?? 0;
+  const high = SCALE_BREAKS[band] ?? 500;
+  return Math.round(((band - 1 + (value - low) / (high - low)) / 6) * 1000) / 10;
+}
+
+/** @typedef {'clear'|'partly_cloudy'|'cloudy'|'fog'|'drizzle'|'rain'|'snow'|'thunderstorm'} SkyId */
+
+/** @type {Readonly<Record<SkyId, [string, string]>>} day and night icon for each sky */
+const WEATHER_ICONS = Object.freeze({
+  clear: ['sun', 'moon'],
+  partly_cloudy: ['partly-day', 'partly-night'],
+  cloudy: ['cloud', 'cloud'],
+  fog: ['fog', 'fog'],
+  drizzle: ['drizzle', 'drizzle'],
+  rain: ['rain', 'rain'],
+  snow: ['snow', 'snow'],
+  thunderstorm: ['storm', 'storm'],
+});
+
+/**
+ * Id of the doodle icon (in the page's sprite) for a sky condition.
+ * @param {SkyId | null} sky
+ * @param {boolean} isDay
+ */
+export function weatherIcon(sky, isDay) {
+  if (!sky) return 'i-cloud';
+  const [day, night] = WEATHER_ICONS[sky];
+  return `i-${isDay ? day : night}`;
+}
+
+/**
+ * Daytime guess from the local clock, used when no weather data says otherwise.
+ * @param {string} localIso
+ */
+export function isDaytime(localIso) {
+  const hour = hourOf(localIso);
+  return hour >= 6 && hour < 18;
+}
+
+/** @param {number | null} value °C */
+export function formatTemperature(value) {
+  return value === null ? 'No data' : `${Math.round(value)}°C`;
+}
+
+/** @param {number | null} value % */
+export function formatHumidity(value) {
+  return value === null ? 'No data' : `${Math.round(value)}%`;
+}
+
+/**
+ * @param {number | null} speed km/h
+ * @param {string | null} from compass point the wind blows from
+ */
+export function formatWind(speed, from) {
+  if (speed === null) return 'No data';
+  return `${Math.round(speed)} km/h${from ? ` from ${from}` : ''}`;
+}
+
+/**
+ * @param {number | null} index
+ * @param {{ label: string } | null} uv
+ */
+export function formatUv(index, uv) {
+  if (index === null || uv === null) return 'No data';
+  return `${Math.round(index)}, ${uv.label.toLowerCase()}`;
+}
+
+/** @type {Readonly<Record<CategoryId, [string, string]>>} haze and person for each category */
+const SCENE_PHRASES = Object.freeze({
+  good: ['clear air', 'smiling and waving'],
+  moderate: ['a light haze', 'looking calm'],
+  unhealthy_sensitive: ['a noticeable haze', 'wearing a cloth mask'],
+  unhealthy: ['a thick haze', 'wearing an N95 respirator'],
+  very_unhealthy: ['heavy smog', 'wearing an N95 respirator and squinting'],
+  hazardous: ['dense smog', 'wearing an N95 respirator and coughing'],
+});
+
+/**
+ * Text alternative for the live illustration.
+ * @param {CategoryId} category
+ * @param {string | null} skyLabel e.g. "Clear night"
+ * @param {string} placeName
+ */
+export function describeScene(category, skyLabel, placeName) {
+  const [haze, person] = SCENE_PHRASES[category];
+  const sky = skyLabel ? skyLabel.toLowerCase() : 'the sky';
+  return `Illustration of ${placeName}: ${sky}, ${haze} over the skyline, and a person ${person}.`;
+}
+
+/**
+ * Query string for a shareable link to a place.
+ * @param {{ name: string, latitude: number, longitude: number }} place
+ */
+export function placeQuery(place) {
+  return new URLSearchParams({
+    lat: String(place.latitude),
+    lon: String(place.longitude),
+    name: place.name,
+  }).toString();
+}
+
+/**
+ * Reads a shared place from a page URL's query string. The URL is untrusted input, so the
+ * coordinates must be in range and the name is trimmed and capped; otherwise returns null.
+ * @param {string} search e.g. location.search
+ * @returns {{ name: string, latitude: number, longitude: number } | null}
+ */
+export function placeFromQuery(search) {
+  const params = new URLSearchParams(search);
+  const lat = params.get('lat');
+  const lon = params.get('lon');
+  if (!lat || !lon) return null;
+  const latitude = Number(lat);
+  const longitude = Number(lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const name = (params.get('name') ?? '').trim().slice(0, 120);
+  return { name: name || 'Shared location', latitude, longitude };
+}
+
 /**
  * @typedef {{ conditions: string[], ageGroup: string, activity: string }} Profile
  */

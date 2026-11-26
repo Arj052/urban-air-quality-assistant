@@ -7,7 +7,7 @@ import { clockTime } from './reportText.js';
 import type { Assistant, AssistantRequest } from './types.js';
 
 export type Intent =
-  'mask' | 'indoor' | 'children' | 'exercise' | 'timing' | 'pollutant' | 'summary';
+  'mask' | 'indoor' | 'children' | 'exercise' | 'weather' | 'timing' | 'pollutant' | 'summary';
 
 /** Checked in order; the first match wins. */
 const INTENT_PATTERNS: ReadonlyArray<readonly [Intent, RegExp]> = [
@@ -17,6 +17,10 @@ const INTENT_PATTERNS: ReadonlyArray<readonly [Intent, RegExp]> = [
   [
     'exercise',
     /\b(run|running|jog\w*|exercis\w*|workout|gym|sports?|cycl\w*|bike|biking|walk\w*|yoga|outside|outdoors?)\b/i,
+  ],
+  [
+    'weather',
+    /\b(weather|rain\w*|drizzle|winds?|windy|breeze|humid\w*|fog\w*|mist\w*|temperature|hot|heat|cold|uv|sunny|storm\w*|snow\w*)\b/i,
   ],
   [
     'timing',
@@ -176,6 +180,50 @@ function pollutantAnswer(report: AirQualityReport, question: string): string[] {
   ];
 }
 
+const COMPASS_NAMES: Record<string, string> = {
+  N: 'north',
+  NE: 'north-east',
+  E: 'east',
+  SE: 'south-east',
+  S: 'south',
+  SW: 'south-west',
+  W: 'west',
+  NW: 'north-west',
+};
+
+function weatherAnswer(report: AirQualityReport, name: string | null): string[] {
+  const weather = report.weather;
+  if (!weather) {
+    return [
+      "Current weather data isn't available here, so this is based on the air readings alone.",
+      currentSentence(report, name),
+    ];
+  }
+  const where = name ? ` in ${name}` : '';
+  // Reads like a weather line: "Clear night, 25°C in Pune, with humidity at 45% and …".
+  const details = [
+    weather.condition ? weather.condition.label : null,
+    weather.temperature === null ? null : `${Math.round(weather.temperature)}°C`,
+  ].filter(Boolean);
+  const extras = [
+    weather.humidity === null ? null : `humidity at ${Math.round(weather.humidity)}%`,
+    weather.windSpeed === null
+      ? null
+      : `wind at ${Math.round(weather.windSpeed)} km/h${weather.windFrom ? ` from the ${COMPASS_NAMES[weather.windFrom]}` : ''}`,
+  ].filter(Boolean);
+  const opening =
+    details.length > 0
+      ? `${details.join(', ')}${where}${extras.length > 0 ? `, with ${extras.join(' and ')}` : ''}.`
+      : '';
+  return [
+    opening,
+    currentSentence(report, name),
+    ...(weather.insights.length > 0
+      ? weather.insights
+      : ["The weather isn't making the air noticeably better or worse right now."]),
+  ];
+}
+
 function summaryAnswer(report: AirQualityReport, name: string | null): string[] {
   const { advice } = report;
   return [
@@ -209,6 +257,9 @@ export function composeRuleAnswer(request: AssistantRequest): string {
       break;
     case 'timing':
       parts.push(...timingAnswer(report, locationName));
+      break;
+    case 'weather':
+      parts.push(...weatherAnswer(report, locationName));
       break;
     case 'pollutant':
       parts.push(...pollutantAnswer(report, question));

@@ -16,6 +16,7 @@ import {
 import { buildHealthAdvice, type HealthAdvice, type UserProfile } from './health.js';
 import { POLLUTANTS, whoGuidelineRatio } from './pollutants.js';
 import type { AirQualitySnapshot, PollutantId } from './types.js';
+import { buildWeatherSummary, type WeatherSummary } from './weather.js';
 
 export interface PollutantSummary {
   id: PollutantId;
@@ -46,6 +47,8 @@ export interface AirQualityReport {
   };
   advice: HealthAdvice;
   profile: UserProfile;
+  /** Current weather and how it is shaping the air; null when weather data is unavailable. */
+  weather: WeatherSummary | null;
 }
 
 export class MissingReadingError extends Error {
@@ -99,5 +102,6 @@ export function buildReport(snapshot: AirQualitySnapshot, profile: UserProfile):
     },
     advice: buildHealthAdvice(aqi, dominantId, profile),
     profile,
+    weather: snapshot.weather ? buildWeatherSummary(snapshot.weather, aqi, dominantId) : null,
   };
 }

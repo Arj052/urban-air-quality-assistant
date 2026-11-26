@@ -1,13 +1,39 @@
 import { z } from 'zod';
-import { POLLUTANT_IDS, type AirQualitySnapshot, type GeoLocation } from '../domain/types.js';
+import {
+  POLLUTANT_IDS,
+  type AirQualitySnapshot,
+  type GeoLocation,
+  type WeatherReading,
+} from '../domain/types.js';
 import { UpstreamError } from '../utils/errors.js';
 import type { AirQualityProvider } from './airQualityProvider.js';
 import { fetchJson, type FetchLike } from './httpClient.js';
 
 export const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 export const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
 const nullableNumber = z.number().finite().nullable().optional();
+
+const WEATHER_FIELDS = [
+  'temperature_2m',
+  'apparent_temperature',
+  'relative_humidity_2m',
+  'wind_speed_10m',
+  'wind_direction_10m',
+  'uv_index',
+  'cloud_cover',
+  'precipitation',
+  'weather_code',
+  'is_day',
+] as const;
+
+const weatherSchema = z.object({
+  current: z.object({
+    time: z.string(),
+    ...Object.fromEntries(WEATHER_FIELDS.map((field) => [field, nullableNumber])),
+  }),
+});
 
 const geocodingSchema = z.object({
   results: z
@@ -85,7 +111,53 @@ export class OpenMeteoProvider implements AirQualityProvider {
     }));
   }
 
+  /**
+   * Air quality plus current weather, fetched in parallel. Weather is a nice-to-have: if it
+   * fails or is malformed, the snapshot still comes back with `weather: null`.
+   */
   async getAirQuality(latitude: number, longitude: number): Promise<AirQualitySnapshot> {
+    const [air, weather] = await Promise.all([
+      this.fetchAirQuality(latitude, longitude),
+      this.getWeather(latitude, longitude).catch(() => null),
+    ]);
+    return { ...air, weather };
+  }
+
+  async getWeather(latitude: number, longitude: number): Promise<WeatherReading> {
+    const url = new URL(FORECAST_URL);
+    url.search = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      current: WEATHER_FIELDS.join(','),
+      timezone: 'auto',
+    }).toString();
+
+    const parsed = weatherSchema.safeParse(await fetchJson(url, this.options));
+    if (!parsed.success) throw new UpstreamError();
+    const current = parsed.data.current as Record<string, unknown> & { time: string };
+    const read = (key: (typeof WEATHER_FIELDS)[number]): number | null => {
+      const value = current[key];
+      return typeof value === 'number' ? value : null;
+    };
+    return {
+      observedAt: current.time,
+      temperature: read('temperature_2m'),
+      apparentTemperature: read('apparent_temperature'),
+      humidity: read('relative_humidity_2m'),
+      windSpeed: read('wind_speed_10m'),
+      windDirection: read('wind_direction_10m'),
+      uvIndex: read('uv_index'),
+      cloudCover: read('cloud_cover'),
+      precipitation: read('precipitation'),
+      isDay: read('is_day') !== 0,
+      weatherCode: read('weather_code'),
+    };
+  }
+
+  private async fetchAirQuality(
+    latitude: number,
+    longitude: number,
+  ): Promise<Omit<AirQualitySnapshot, 'weather'>> {
     const url = new URL(AIR_QUALITY_URL);
     url.search = new URLSearchParams({
       latitude: String(latitude),

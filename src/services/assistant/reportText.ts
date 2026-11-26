@@ -32,6 +32,26 @@ export function describeProfile(profile: UserProfile): string {
   return `health conditions: ${conditions}; age group: ${AGE_LABELS[profile.ageGroup]}; planned activity: ${ACTIVITY_INFO[profile.activity].label}`;
 }
 
+function formatValue(value: number | null, unit: string): string {
+  return value === null ? 'n/a' : `${value}${unit}`;
+}
+
+/** One line on the current weather plus a line per weather-on-air insight. */
+export function describeWeather(weather: AirQualityReport['weather']): string[] {
+  if (!weather) return ['Weather: unavailable'];
+  const wind =
+    weather.windSpeed === null
+      ? 'wind n/a'
+      : `wind ${weather.windSpeed} km/h${weather.windFrom ? ` from ${weather.windFrom}` : ''}`;
+  const lines = [
+    `Weather now: ${weather.condition?.label ?? 'conditions unknown'}, ${formatValue(weather.temperature, '°C')} (feels like ${formatValue(weather.apparentTemperature, '°C')}), humidity ${formatValue(weather.humidity, '%')}, ${wind}, UV index ${weather.uvIndex ?? 'n/a'}${weather.uv ? ` (${weather.uv.label.toLowerCase()})` : ''}, ${weather.isDay ? 'daytime' : 'night-time'}`,
+  ];
+  if (weather.insights.length > 0) {
+    lines.push('How the weather is affecting the air:', ...weather.insights.map((i) => `- ${i}`));
+  }
+  return lines;
+}
+
 /** Compact plain-text rendering of a report, used as grounding context for the language model. */
 export function describeReport(report: AirQualityReport, locationName: string | null): string {
   const { forecast, advice } = report;
@@ -59,6 +79,7 @@ export function describeReport(report: AirQualityReport, locationName: string | 
     forecast.peak
       ? `Highest AQI in the next 24h: ${forecast.peak.aqi} at ${dateTime(forecast.peak.time)}`
       : 'Peak: unavailable',
+    ...describeWeather(report.weather),
     `User profile: ${describeProfile(report.profile)}`,
     `Personal risk for the planned activity (rule-based): ${advice.riskLabel}`,
     'Rule-based recommendations:',
