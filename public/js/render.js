@@ -1,0 +1,277 @@
+// @ts-check
+/**
+ * DOM rendering. Text is only ever set through textContent or created nodes, never parsed
+ * as HTML, so data from the API or the language model cannot inject markup.
+ */
+import {
+  CATEGORY_LABELS,
+  barHeight,
+  clockTime,
+  describeBestWindow,
+  describeTrend,
+  formatConcentration,
+  formatPlaceName,
+  formatRatio,
+  hourOf,
+  ratioLevel,
+  relativeDay,
+} from './format.js';
+
+/**
+ * Creates an element without parsing HTML.
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {{ className?: string, text?: string, attrs?: Record<string, string>, dataset?: Record<string, string> }} [props]
+ * @param {Array<Node | string>} [children]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+export function h(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  if (props.className) node.className = props.className;
+  if (props.text !== undefined) node.textContent = props.text;
+  for (const [name, value] of Object.entries(props.attrs ?? {})) node.setAttribute(name, value);
+  Object.assign(node.dataset, props.dataset ?? {});
+  node.append(...children);
+  return node;
+}
+
+/**
+ * @param {Document} doc
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+export function byId(doc, id) {
+  const node = doc.getElementById(id);
+  if (!node) throw new Error(`Missing element #${id}`);
+  return node;
+}
+
+/**
+ * @typedef {import('./format.js').CategoryId} CategoryId
+ * @typedef {{ time: string, aqi: number | null, categoryId: CategoryId | null }} ForecastPoint
+ * @typedef {{
+ *   id: string, name: string, shortName: string, concentration: number | null,
+ *   aqi: number | null, whoGuideline: number, whoAveraging: string, whoRatio: number | null
+ * }} PollutantSummary
+ * @typedef {{
+ *   observedAt: string,
+ *   aqi: number,
+ *   category: { id: CategoryId, label: string, summary: string },
+ *   dominantPollutant: { id: string, name: string, shortName: string } | null,
+ *   pollutants: PollutantSummary[],
+ *   forecast: {
+ *     points: ForecastPoint[],
+ *     bestWindow: import('./format.js').OutdoorWindow | null,
+ *     trend: { direction: 'improving'|'worsening'|'stable', nextAverage: number } | null,
+ *     peak: { time: string, aqi: number } | null
+ *   },
+ *   advice: { riskLevel: string, riskLabel: string, headline: string, recommendations: string[], seekHelp: string }
+ * }} Report
+ */
+
+/**
+ * Splits **bold** markers into text and <strong> nodes.
+ * @param {string} text
+ * @returns {Array<Node | string>}
+ */
+function inlineNodes(text) {
+  return text
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, index) => (index % 2 === 1 ? h('strong', { text: part }) : part))
+    .filter((part) => part !== '');
+}
+
+/**
+ * Renders the small Markdown subset the assistant uses (paragraphs, bullet lists, bold)
+ * as DOM nodes. Anything else is shown as plain text.
+ * @param {HTMLElement} container
+ * @param {string} text
+ */
+export function renderRichText(container, text) {
+  /** @type {HTMLElement[]} */
+  const blocks = [];
+  /** @type {HTMLUListElement | null} */
+  let list = null;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (line === '') {
+      list = null;
+      continue;
+    }
+    const bullet = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
+    if (bullet) {
+      if (!list) {
+        list = h('ul');
+        blocks.push(list);
+      }
+      list.append(h('li', {}, inlineNodes(bullet[1] ?? '')));
+      continue;
+    }
+    list = null;
+    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    blocks.push(h('p', {}, inlineNodes(heading ? (heading[1] ?? '') : line)));
+  }
+  container.replaceChildren(...blocks);
+}
+
+/**
+ * @param {HTMLElement} list
+ * @param {Array<{ id: number, name: string, region: string | null, country: string | null, latitude: number, longitude: number }>} results
+ * @param {(place: { name: string, latitude: number, longitude: number }) => void} onSelect
+ */
+export function renderSearchResults(list, results, onSelect) {
+  list.replaceChildren(
+    ...results.map((result) => {
+      const name = formatPlaceName(result);
+      const button = h('button', { className: 'chip', text: name, attrs: { type: 'button' } });
+      button.addEventListener('click', () =>
+        onSelect({ name, latitude: result.latitude, longitude: result.longitude }),
+      );
+      return h('li', {}, [button]);
+    }),
+  );
+}
+
+/**
+ * Current reading: place, AQI figure, category and main pollutant.
+ * @param {Document} doc
+ * @param {Report} report
+ * @param {string} placeName
+ */
+export function renderReading(doc, report, placeName) {
+  doc.body.dataset.air = report.category.id;
+  byId(doc, 'empty-state').hidden = true;
+  byId(doc, 'reading-content').hidden = false;
+  byId(doc, 'place-name').textContent = placeName;
+  const observed = byId(doc, 'observed-at');
+  observed.setAttribute('datetime', report.observedAt);
+  observed.textContent = clockTime(report.observedAt);
+  byId(doc, 'aqi-value').textContent = String(report.aqi);
+  byId(doc, 'aqi-category').textContent = report.category.label;
+  byId(doc, 'aqi-summary').textContent = report.category.summary;
+
+  const dominant = report.dominantPollutant;
+  const reading = dominant ? report.pollutants.find((p) => p.id === dominant.id) : undefined;
+  let text = 'Main pollutant: not reported.';
+  if (dominant) {
+    text = `Main pollutant: ${dominant.name.toLowerCase()} (${dominant.shortName})`;
+    text +=
+      reading && reading.whoRatio !== null && reading.whoRatio > 1
+        ? `, ${reading.whoRatio}× the WHO guideline.`
+        : '.';
+  }
+  byId(doc, 'dominant').textContent = text;
+}
+
+/**
+ * @param {Document} doc
+ * @param {Report['advice']} advice
+ */
+export function renderAdvice(doc, advice) {
+  byId(doc, 'advice').hidden = false;
+  const badge = byId(doc, 'risk-badge');
+  badge.dataset.risk = advice.riskLevel;
+  badge.textContent = `${advice.riskLabel} risk`;
+  byId(doc, 'risk-headline').textContent = advice.headline;
+  byId(doc, 'recommendations').replaceChildren(
+    ...advice.recommendations.map((item) => h('li', { text: item })),
+  );
+  byId(doc, 'seek-help').textContent = advice.seekHelp;
+}
+
+/**
+ * Forecast ribbon (one bar per hour), best window, trend and the table alternative.
+ * @param {Document} doc
+ * @param {Report} report
+ */
+export function renderForecast(doc, report) {
+  const { points, bestWindow, trend } = report.forecast;
+  byId(doc, 'forecast').hidden = points.length === 0;
+  byId(doc, 'best-window').textContent = describeBestWindow(bestWindow, report.observedAt);
+  byId(doc, 'trend').textContent = describeTrend(trend);
+
+  const isBest = (/** @type {string} */ time) =>
+    bestWindow !== null && time >= bestWindow.start && time < bestWindow.end;
+
+  byId(doc, 'ribbon').replaceChildren(
+    ...points.map((point) => {
+      const hour = hourOf(point.time);
+      const label = point.categoryId ? CATEGORY_LABELS[point.categoryId] : 'no data';
+      const day = relativeDay(point.time, report.observedAt);
+      const bar = h('span', { className: 'ribbon__bar', attrs: { 'aria-hidden': 'true' } });
+      bar.style.setProperty('--h', String(barHeight(point.aqi)));
+      const timeLabel = h('span', {
+        className: 'ribbon__time',
+        text: hour % 3 === 0 ? clockTime(point.time) : '',
+        attrs: { 'aria-hidden': 'true' },
+      });
+      if (hour % 6 === 0) timeLabel.dataset.major = '';
+      const item = h('li', { className: 'ribbon__hour' }, [
+        bar,
+        timeLabel,
+        h('span', {
+          className: 'visually-hidden',
+          text: `${clockTime(point.time)} ${day}: AQI ${point.aqi ?? 'unknown'}, ${label}${isBest(point.time) ? ', part of the best window' : ''}`,
+        }),
+      ]);
+      if (point.categoryId) item.dataset.category = point.categoryId;
+      if (isBest(point.time)) item.dataset.best = '';
+      return item;
+    }),
+  );
+
+  byId(doc, 'forecast-rows').replaceChildren(
+    ...points.map((point) =>
+      h('tr', {}, [
+        h('th', {
+          text: `${clockTime(point.time)} ${relativeDay(point.time, report.observedAt)}`,
+          attrs: { scope: 'row' },
+        }),
+        h('td', { text: point.aqi === null ? 'No data' : String(point.aqi) }),
+        h('td', { text: point.categoryId ? CATEGORY_LABELS[point.categoryId] : 'No data' }),
+      ]),
+    ),
+  );
+}
+
+/**
+ * @param {Document} doc
+ * @param {PollutantSummary[]} pollutants
+ */
+export function renderPollutants(doc, pollutants) {
+  byId(doc, 'pollutants').hidden = false;
+  byId(doc, 'pollutant-rows').replaceChildren(
+    ...pollutants.map((p) => {
+      const level = ratioLevel(p.whoRatio);
+      const fill = h('span', { className: 'ratio__fill' });
+      fill.style.setProperty('--fill', String(Math.min((p.whoRatio ?? 0) / 5, 1)));
+      return h('tr', {}, [
+        h('th', { attrs: { scope: 'row' } }, [
+          p.shortName,
+          h('span', { className: 'pollutant__name', text: p.name }),
+        ]),
+        h('td', { text: formatConcentration(p.concentration) }),
+        h('td', { text: `${p.whoGuideline} (${p.whoAveraging})` }),
+        h('td', {}, [
+          h('span', { className: 'ratio', dataset: { level } }, [
+            h('span', { className: 'ratio__track', attrs: { 'aria-hidden': 'true' } }, [fill]),
+            h('span', { text: formatRatio(p.whoRatio) }),
+          ]),
+        ]),
+      ]);
+    }),
+  );
+}
+
+/**
+ * Renders the whole report.
+ * @param {Document} doc
+ * @param {Report} report
+ * @param {string} placeName
+ */
+export function renderReport(doc, report, placeName) {
+  renderReading(doc, report, placeName);
+  renderAdvice(doc, report.advice);
+  renderForecast(doc, report);
+  renderPollutants(doc, report.pollutants);
+}

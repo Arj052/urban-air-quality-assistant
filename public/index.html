@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AirWise – urban air quality assistant</title>
+    <meta
+      name="description"
+      content="Live air quality for your city, what it means for your health, and the best time to go outside."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#eef2f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1a20" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="site-header__inner">
+        <p class="brand">
+          <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <path
+              d="M6 12h13a3.5 3.5 0 1 0-3.5-3.5M6 17h19a3.5 3.5 0 1 1-3.5 3.5M6 22h9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span>AirWise</span>
+        </p>
+
+        <form id="search-form" class="search" role="search" novalidate>
+          <label for="search-input" class="search__label">Find a city</label>
+          <div class="search__row">
+            <input
+              id="search-input"
+              name="q"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              minlength="2"
+              maxlength="80"
+              required
+              placeholder="e.g. Delhi, Mumbai, London"
+              aria-describedby="search-error"
+            />
+            <button type="submit" class="button button--primary">Search</button>
+          </div>
+          <button type="button" id="locate-button" class="button button--quiet">
+            Use my location
+          </button>
+          <p id="search-error" class="field-error" hidden></p>
+        </form>
+      </div>
+      <div id="search-results-wrap" class="search-results" hidden>
+        <h2 id="search-results-title" class="search-results__title">Choose a place</h2>
+        <ul id="search-results" aria-labelledby="search-results-title"></ul>
+      </div>
+    </header>
+
+    <!-- Announces loading results and errors to screen readers. -->
+    <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+    <main id="main" class="layout" tabindex="-1">
+      <div class="primary">
+        <section id="reading" class="reading" data-category="none" aria-labelledby="reading-title">
+          <div id="empty-state" class="reading__empty">
+            <h1 id="reading-title" class="reading__title">See the air you're breathing</h1>
+            <p class="reading__lead">
+              Search for a city or use your location. You'll get the current air quality, what it
+              means for your health, and the cleanest time to be outside today.
+            </p>
+            <p id="quick-picks-label" class="quick-picks__label">Or start with</p>
+            <ul class="quick-picks" aria-labelledby="quick-picks-label">
+              <li><button type="button" class="chip" data-city="Delhi">Delhi</button></li>
+              <li><button type="button" class="chip" data-city="Mumbai">Mumbai</button></li>
+              <li><button type="button" class="chip" data-city="Bengaluru">Bengaluru</button></li>
+              <li><button type="button" class="chip" data-city="Kolkata">Kolkata</button></li>
+              <li><button type="button" class="chip" data-city="London">London</button></li>
+              <li><button type="button" class="chip" data-city="New York">New York</button></li>
+            </ul>
+          </div>
+
+          <div id="reading-content" class="reading__content" hidden>
+            <h1 id="place-name" class="reading__place" tabindex="-1"></h1>
+            <p class="reading__observed">Updated <time id="observed-at"></time> local time</p>
+            <p class="reading__figure">
+              <span id="aqi-value" class="reading__aqi"></span>
+              <span class="reading__unit">US AQI</span>
+            </p>
+            <p id="aqi-category" class="reading__category"></p>
+            <p id="aqi-summary" class="reading__summary"></p>
+            <p id="dominant" class="reading__dominant"></p>
+          </div>
+
+          <p id="reading-loading" class="reading__loading" hidden>Getting the latest readings…</p>
+          <div id="reading-error" class="reading__error" role="alert" hidden>
+            <p id="reading-error-message"></p>
+            <button type="button" id="retry-button" class="button button--primary">
+              Try again
+            </button>
+          </div>
+        </section>
+
+        <section id="profile" class="panel" aria-labelledby="profile-title">
+          <h2 id="profile-title" class="panel__title">About you</h2>
+          <p class="panel__hint">
+            Advice adjusts to your health and plans. Your choices stay on this device.
+          </p>
+          <form id="profile-form" class="profile-form">
+            <div class="field">
+              <label for="age-group">Age group</label>
+              <select id="age-group" name="ageGroup">
+                <option value="child">Child (under 18)</option>
+                <option value="adult" selected>Adult</option>
+                <option value="older_adult">Older adult (65+)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="activity">Planned activity</label>
+              <select id="activity" name="activity">
+                <option value="walking" selected>A walk</option>
+                <option value="commuting">Commuting</option>
+                <option value="cycling">Cycling</option>
+                <option value="running">Running or sports</option>
+                <option value="outdoor_work">Working outdoors</option>
+              </select>
+            </div>
+            <fieldset class="field field--checks">
+              <legend>Health conditions</legend>
+              <label class="check">
+                <input type="checkbox" name="conditions" value="respiratory" />
+                Asthma or lung disease
+              </label>
+              <label class="check">
+                <input type="checkbox" name="conditions" value="cardiovascular" />
+                Heart disease
+              </label>
+              <label class="check">
+                <input type="checkbox" name="conditions" value="pregnancy" />
+                Pregnant
+              </label>
+            </fieldset>
+          </form>
+        </section>
+
+        <section id="advice" class="panel" aria-labelledby="advice-title" hidden>
+          <h2 id="advice-title" class="panel__title">What this means for you</h2>
+          <p class="risk">
+            <span id="risk-badge" class="risk__badge" data-risk="low"></span>
+            <span id="risk-headline" class="risk__headline"></span>
+          </p>
+          <ul id="recommendations" class="recommendations"></ul>
+          <p id="seek-help" class="seek-help"></p>
+        </section>
+
+        <section id="forecast" class="panel" aria-labelledby="forecast-title" hidden>
+          <h2 id="forecast-title" class="panel__title">The next 24 hours</h2>
+          <p id="best-window" class="forecast__best"></p>
+          <p id="trend" class="forecast__trend"></p>
+          <figure class="ribbon-figure">
+            <ol id="ribbon" class="ribbon" aria-label="Hourly air quality forecast"></ol>
+            <figcaption class="ribbon-figure__caption">
+              Each bar is one hour; taller and darker means dirtier air. Outlined bars mark the
+              cleanest window.
+            </figcaption>
+          </figure>
+          <ul class="legend" aria-label="AQI categories">
+            <li data-category="good">Good 0–50</li>
+            <li data-category="moderate">Moderate 51–100</li>
+            <li data-category="unhealthy_sensitive">Sensitive groups 101–150</li>
+            <li data-category="unhealthy">Unhealthy 151–200</li>
+            <li data-category="very_unhealthy">Very unhealthy 201–300</li>
+            <li data-category="hazardous">Hazardous 301+</li>
+          </ul>
+          <details class="forecast__table">
+            <summary>Show the forecast as a table</summary>
+            <div class="table-scroll">
+              <table>
+                <caption class="visually-hidden">
+                  Hourly US AQI forecast for the next 24 hours
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">US AQI</th>
+                    <th scope="col">Category</th>
+                  </tr>
+                </thead>
+                <tbody id="forecast-rows"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section id="pollutants" class="panel" aria-labelledby="pollutants-title" hidden>
+          <h2 id="pollutants-title" class="panel__title">What's in the air</h2>
+          <p class="panel__hint">
+            Current levels compared with the World Health Organization's 2021 guidelines.
+          </p>
+          <div class="table-scroll">
+            <table class="pollutant-table">
+              <caption class="visually-hidden">
+                Pollutant concentrations compared with WHO guidelines
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Pollutant</th>
+                  <th scope="col">Now (µg/m³)</th>
+                  <th scope="col">WHO guideline</th>
+                  <th scope="col">How it compares</th>
+                </tr>
+              </thead>
+              <tbody id="pollutant-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <aside id="assistant" class="assistant" aria-labelledby="assistant-title">
+        <h2 id="assistant-title" class="panel__title">Ask AirWise</h2>
+        <p class="panel__hint">
+          Ask about exercise, masks, windows, children or the best time to go out. Answers use the
+          live readings for the place you chose.
+        </p>
+        <div
+          id="chat-log"
+          class="chat-log"
+          role="region"
+          aria-label="Conversation"
+          tabindex="0"
+        ></div>
+        <p id="chat-status" class="visually-hidden" aria-live="polite"></p>
+        <p id="suggestions-label" class="visually-hidden">Suggested questions</p>
+        <ul class="suggestions" aria-labelledby="suggestions-label">
+          <li><button type="button" class="chip">Is it safe to go for a run now?</button></li>
+          <li><button type="button" class="chip">Should I wear a mask today?</button></li>
+          <li><button type="button" class="chip">When should I open the windows?</button></li>
+          <li><button type="button" class="chip">Can my kids play outside?</button></li>
+        </ul>
+        <form id="chat-form" class="chat-form" novalidate>
+          <label for="chat-input">Your question</label>
+          <textarea
+            id="chat-input"
+            name="question"
+            rows="2"
+            maxlength="500"
+            required
+            aria-describedby="chat-hint chat-error"
+          ></textarea>
+          <p id="chat-hint" class="chat-form__hint">Enter sends, Shift + Enter adds a new line.</p>
+          <p id="chat-error" class="field-error" hidden></p>
+          <button type="submit" id="chat-submit" class="button button--primary">Ask</button>
+        </form>
+        <p class="assistant__disclaimer">
+          General information, not medical advice. If you have trouble breathing or chest pain, get
+          medical help.
+        </p>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        Data from <a href="https://open-meteo.com/">Open-Meteo</a> (Copernicus CAMS air quality
+        model, CC BY 4.0). AQI categories from the US EPA; guidelines from the WHO (2021). Model
+        values can differ from your nearest monitoring station.
+      </p>
+    </footer>
+  </body>
+</html>

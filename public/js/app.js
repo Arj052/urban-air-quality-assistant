@@ -1,0 +1,223 @@
+// @ts-check
+/** Entry point: wires the page together. Logic lives in the imported modules. */
+import { ApiError, fetchAirQuality, searchLocations } from './api.js';
+import { Chat } from './chat.js';
+import { airQualityQuery } from './format.js';
+import { byId, renderReport, renderSearchResults } from './render.js';
+import { loadState, saveState } from './storage.js';
+
+/** @typedef {{ name: string, latitude: number, longitude: number }} Place */
+/** @typedef {{ conditions: string[], ageGroup: string, activity: string }} Profile */
+
+const doc = document;
+const searchForm = /** @type {HTMLFormElement} */ (byId(doc, 'search-form'));
+const searchInput = /** @type {HTMLInputElement} */ (byId(doc, 'search-input'));
+const searchError = byId(doc, 'search-error');
+const resultsWrap = byId(doc, 'search-results-wrap');
+const resultsList = byId(doc, 'search-results');
+const locateButton = /** @type {HTMLButtonElement} */ (byId(doc, 'locate-button'));
+const profileForm = /** @type {HTMLFormElement} */ (byId(doc, 'profile-form'));
+const status = byId(doc, 'status');
+const loading = byId(doc, 'reading-loading');
+const errorBox = byId(doc, 'reading-error');
+const errorMessage = byId(doc, 'reading-error-message');
+const placeHeading = byId(doc, 'place-name');
+
+const saved = loadState();
+/** @type {{ place: Place | null, profile: Profile, report: unknown, controller: AbortController | null }} */
+const state = {
+  place: saved.place ?? null,
+  profile: saved.profile ?? { conditions: [], ageGroup: 'adult', activity: 'walking' },
+  report: null,
+  controller: null,
+};
+
+/** @param {string} message */
+function announce(message) {
+  status.textContent = message;
+}
+
+/** @param {string} message empty string clears */
+function showSearchError(message) {
+  searchError.textContent = message;
+  searchError.hidden = message === '';
+  searchInput.setAttribute('aria-invalid', message === '' ? 'false' : 'true');
+}
+
+function persist() {
+  saveState({ ...(state.place ? { place: state.place } : {}), profile: state.profile });
+}
+
+/** @returns {Profile} */
+function readProfile() {
+  const data = new FormData(profileForm);
+  return {
+    conditions: data.getAll('conditions').map(String),
+    ageGroup: String(data.get('ageGroup') ?? 'adult'),
+    activity: String(data.get('activity') ?? 'walking'),
+  };
+}
+
+/** @param {Profile} profile */
+function writeProfile(profile) {
+  const age = /** @type {HTMLSelectElement} */ (byId(doc, 'age-group'));
+  const activity = /** @type {HTMLSelectElement} */ (byId(doc, 'activity'));
+  age.value = profile.ageGroup;
+  activity.value = profile.activity;
+  for (const box of profileForm.querySelectorAll('input[name="conditions"]')) {
+    const input = /** @type {HTMLInputElement} */ (box);
+    input.checked = profile.conditions.includes(input.value);
+  }
+}
+
+/**
+ * Loads and renders the report for the current place and profile.
+ * @param {{ focus?: boolean }} [options] move focus to the result (after a user picks a place)
+ */
+async function loadReport({ focus = false } = {}) {
+  const place = state.place;
+  if (!place) return;
+  state.controller?.abort();
+  const controller = new AbortController();
+  state.controller = controller;
+
+  loading.hidden = false;
+  errorBox.hidden = true;
+  announce(`Getting air quality for ${place.name}.`);
+  try {
+    const report = await fetchAirQuality(airQualityQuery(place, state.profile), {
+      signal: controller.signal,
+    });
+    state.report = report;
+    renderReport(doc, report, place.name);
+    announce(
+      `${place.name}: US AQI ${report.aqi}, ${report.category.label}. ${report.advice.riskLabel} risk for you.`,
+    );
+    if (focus) placeHeading.focus();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return;
+    const message = error instanceof ApiError ? error.message : 'Could not load air quality.';
+    errorMessage.textContent = message;
+    errorBox.hidden = false;
+    announce(message);
+  } finally {
+    if (state.controller === controller) loading.hidden = true;
+  }
+}
+
+/** @param {Place} place */
+function selectPlace(place) {
+  state.place = place;
+  resultsWrap.hidden = true;
+  persist();
+  void loadReport({ focus: true });
+}
+
+/**
+ * @param {string} query
+ * @param {{ pickFirst?: boolean }} [options]
+ */
+async function runSearch(query, { pickFirst = false } = {}) {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) {
+    showSearchError('Enter at least 2 letters of a city name.');
+    searchInput.focus();
+    return;
+  }
+  showSearchError('');
+  announce('Searching.');
+  try {
+    const results = await searchLocations(trimmed);
+    if (results.length === 0) {
+      showSearchError(`No places match "${trimmed}". Check the spelling or try a nearby city.`);
+      announce('No places found.');
+      return;
+    }
+    if (pickFirst || results.length === 1) {
+      renderSearchResults(resultsList, results.slice(0, 1), selectPlace);
+      selectPlace(placeFrom(results[0]));
+      return;
+    }
+    renderSearchResults(resultsList, results, selectPlace);
+    resultsWrap.hidden = false;
+    announce(`${results.length} places found. Choose one from the list.`);
+  } catch (error) {
+    showSearchError(error instanceof ApiError ? error.message : 'Search failed. Please try again.');
+  }
+}
+
+/**
+ * @param {{ name: string, region: string | null, country: string | null, latitude: number, longitude: number }} result
+ * @returns {Place}
+ */
+function placeFrom(result) {
+  const name = [result.name, result.country].filter(Boolean).join(', ');
+  return { name, latitude: result.latitude, longitude: result.longitude };
+}
+
+function locate() {
+  if (!('geolocation' in navigator)) {
+    showSearchError('Your browser cannot share your location. Search for your city instead.');
+    return;
+  }
+  showSearchError('');
+  locateButton.disabled = true;
+  announce('Finding your location.');
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      locateButton.disabled = false;
+      selectPlace({
+        name: 'Your location',
+        latitude: Math.round(position.coords.latitude * 100) / 100,
+        longitude: Math.round(position.coords.longitude * 100) / 100,
+      });
+    },
+    (error) => {
+      locateButton.disabled = false;
+      const messages = {
+        1: 'Location access is turned off. Allow it in your browser, or search for your city.',
+        2: 'Your location is unavailable right now. Search for your city instead.',
+        3: 'Finding your location took too long. Try again or search for your city.',
+      };
+      showSearchError(messages[/** @type {1|2|3} */ (error.code)] ?? messages[2]);
+    },
+    { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 },
+  );
+}
+
+searchForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void runSearch(searchInput.value);
+});
+searchInput.addEventListener('input', () => showSearchError(''));
+locateButton.addEventListener('click', locate);
+byId(doc, 'retry-button').addEventListener('click', () => void loadReport());
+for (const chip of doc.querySelectorAll('.quick-picks .chip')) {
+  const button = /** @type {HTMLButtonElement} */ (chip);
+  button.addEventListener(
+    'click',
+    () => void runSearch(button.dataset.city ?? '', { pickFirst: true }),
+  );
+}
+profileForm.addEventListener('change', () => {
+  state.profile = readProfile();
+  persist();
+  void loadReport();
+});
+
+new Chat({
+  log: byId(doc, 'chat-log'),
+  form: /** @type {HTMLFormElement} */ (byId(doc, 'chat-form')),
+  input: /** @type {HTMLTextAreaElement} */ (byId(doc, 'chat-input')),
+  submit: /** @type {HTMLButtonElement} */ (byId(doc, 'chat-submit')),
+  error: byId(doc, 'chat-error'),
+  status: byId(doc, 'chat-status'),
+  suggestions: /** @type {NodeListOf<HTMLButtonElement>} */ (
+    doc.querySelectorAll('.suggestions .chip')
+  ),
+  getContext: () =>
+    state.place && state.report ? { location: { ...state.place }, profile: state.profile } : null,
+});
+
+writeProfile(state.profile);
+if (state.place) void loadReport();
