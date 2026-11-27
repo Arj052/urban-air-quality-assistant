@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: airwise
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render sits in front of the app as one reverse proxy, so rate limiting and logging
+      # see the real visitor IP from X-Forwarded-For instead of Render's own address.
+      - key: TRUST_PROXY
+        value: '1'
+      # Optional: enables the Claude-powered assistant. Leave unset to use the built-in
+      # rule-based assistant instead, which answers from the same live data.
+      - key: ANTHROPIC_API_KEY
+        sync: false

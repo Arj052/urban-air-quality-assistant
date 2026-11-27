@@ -201,6 +201,13 @@ With Docker:
 docker build -t airwise . && docker run -p 8080:8080 --env-file .env airwise
 ```
 
+### Deploying it
+
+`render.yaml` is a [Render](https://render.com) Blueprint: connect this repository on Render and
+it builds the existing `Dockerfile` with sensible defaults (`TRUST_PROXY=1` for Render's proxy,
+a health check on `/api/health`). `ANTHROPIC_API_KEY` is left for you to fill in on Render's
+dashboard; everything works without it, using the rule-based assistant instead.
+
 ### Configuration
 
 | Variable            | Default           | Purpose                                                                   |
