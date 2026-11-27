@@ -1,15 +1,15 @@
-# AirWise: Urban Air Quality Assistant
+# Inhale: Urban Air Quality Assistant
 
-AirWise turns live air-pollution and weather data for any city into a personal decision: **is it safe for
+Inhale turns live air-pollution and weather data for any city into a personal decision: **is it safe for
 me to go outside right now, what should I do about it, and when is the air cleanest today?**
 It combines a deterministic health-risk engine with a Claude-powered chat assistant that answers
 follow-up questions using the same live data.
 
 ![CI](https://github.com/Arj052/urban-air-quality-assistant/actions/workflows/ci.yml/badge.svg)
 
-![AirWise on desktop: Delhi at AQI 197 on a clear night, with the live city scene showing haze and a person in an N95 mask, and the weather strip below](docs/screenshot-desktop.png)
+![Inhale on desktop: Delhi at AQI 226 on a clear night, with the live city scene showing haze and a person in an N95 mask, and the weather strip below](docs/screenshot-desktop.png)
 
-<img src="docs/screenshot-mobile.png" alt="AirWise on a phone: the same Delhi reading, scene and weather stacked in one column" width="300">
+<img src="docs/screenshot-mobile.png" alt="Inhale on a phone: the same Delhi reading, scene and weather stacked in one column" width="300">
 
 ---
 
@@ -41,7 +41,7 @@ The cleanest hour of the day is often only a few hours away, but nobody tells yo
 | Best time to go outside           | The cleanest 2-hour daytime window in the next 36 hours, plus the trend over the next 6 hours and the day's peak                                                                                                                                                           |
 | 24-hour forecast ribbon           | One bar per hour, coloured by AQI category, with the best window outlined. Also available as a data table                                                                                                                                                                  |
 | Pollutant breakdown               | PM2.5, PM10, NO₂, O₃, SO₂ and CO compared with the WHO 2021 guidelines                                                                                                                                                                                                     |
-| Ask AirWise (chat)                | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes                                                                                                   |
+| Ask Inhale (chat)                 | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes                                                                                                   |
 | Always works                      | Without an API key, or if the model is unavailable, a rule-based assistant answers from the same data, so users still get an answer                                                                                                                                        |
 
 ## Approach and logic
@@ -198,7 +198,7 @@ Then open http://localhost:8080. For development with auto-reload, run `npm run 
 With Docker:
 
 ```bash
-docker build -t airwise . && docker run -p 8080:8080 --env-file .env airwise
+docker build -t inhale . && docker run -p 8080:8080 --env-file .env inhale
 ```
 
 ### Deploying it
@@ -320,5 +320,5 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - AQI categories and activity guidance: US EPA AirNow. Guideline values: WHO Global Air Quality Guidelines (2021)
 - Fonts: Atkinson Hyperlegible Next and Unbounded (SIL Open Font License, see
   `public/fonts/OFL-LICENSE.txt` and `public/fonts/UNBOUNDED-OFL-LICENSE.txt`)
-- The city scene, the person and the icon set were drawn for AirWise as hand-written SVG.
+- The city scene, the person and the icon set were drawn for Inhale as hand-written SVG.
 - Licensed under the [MIT License](LICENSE).

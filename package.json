@@ -1,7 +1,7 @@
 {
   "name": "urban-air-quality-assistant",
   "version": "1.0.0",
-  "description": "AirWise: an accessible assistant that turns live urban air-quality data into personal, actionable health guidance.",
+  "description": "Inhale: an accessible assistant that turns live urban air-quality data into personal, actionable health guidance.",
   "type": "module",
   "private": true,
   "license": "MIT",
