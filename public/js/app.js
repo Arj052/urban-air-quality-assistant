@@ -3,7 +3,7 @@
 import { ApiError, fetchAirQuality, searchLocations } from './api.js';
 import { Chat } from './chat.js';
 import { airQualityQuery, placeFromQuery, placeQuery } from './format.js';
-import { byId, renderReport, renderSearchResults } from './render.js';
+import { byId, renderReport, renderSearchResults, setResultAqi } from './render.js';
 import { loadState, saveState } from './storage.js';
 
 /** @typedef {{ name: string, latitude: number, longitude: number }} Place */
@@ -16,6 +16,9 @@ const searchError = byId(doc, 'search-error');
 const resultsWrap = byId(doc, 'search-results-wrap');
 const resultsList = byId(doc, 'search-results');
 const locateButton = /** @type {HTMLButtonElement} */ (byId(doc, 'locate-button'));
+const themeToggle = /** @type {HTMLButtonElement} */ (byId(doc, 'theme-toggle'));
+const themeToggleLabel = byId(doc, 'theme-toggle-label');
+const themeColorMeta = /** @type {HTMLMetaElement} */ (byId(doc, 'theme-color-meta'));
 const profileForm = /** @type {HTMLFormElement} */ (byId(doc, 'profile-form'));
 const status = byId(doc, 'status');
 const loading = byId(doc, 'reading-loading');
@@ -50,13 +53,18 @@ const shareButton = /** @type {HTMLButtonElement} */ (byId(doc, 'share-button'))
 const shareLabel = byId(doc, 'share-label');
 
 const saved = loadState();
-/** @type {{ place: Place | null, profile: Profile, report: unknown, controller: AbortController | null }} */
+/**
+ * @type {{ place: Place | null, profile: Profile, report: unknown,
+ *   controller: AbortController | null, theme: 'light' | 'dark' }}
+ */
 const state = {
   // A shared link wins over the place saved on this device.
   place: placeFromQuery(location.search) ?? saved.place ?? null,
   profile: saved.profile ?? { conditions: [], ageGroup: 'adult', activity: 'walking' },
   report: null,
   controller: null,
+  // Light by default, regardless of the system theme; dark is an explicit, remembered choice.
+  theme: saved.theme === 'dark' ? 'dark' : 'light',
 };
 
 /** @param {string} message */
@@ -72,8 +80,27 @@ function showSearchError(message) {
 }
 
 function persist() {
-  saveState({ ...(state.place ? { place: state.place } : {}), profile: state.profile });
+  saveState({
+    ...(state.place ? { place: state.place } : {}),
+    profile: state.profile,
+    theme: state.theme,
+  });
 }
+
+/** @param {'light' | 'dark'} theme */
+function applyTheme(theme) {
+  doc.documentElement.dataset.theme = theme;
+  themeColorMeta.content = theme === 'dark' ? '#0e1418' : '#ece6dc';
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggleLabel.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+}
+
+applyTheme(state.theme);
+themeToggle.addEventListener('click', () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(state.theme);
+  persist();
+});
 
 /** @returns {Profile} */
 function readProfile() {
@@ -168,11 +195,36 @@ async function runSearch(query, { pickFirst = false } = {}) {
       selectPlace(placeFrom(results[0]));
       return;
     }
-    renderSearchResults(resultsList, results, selectPlace);
+    const buttons = renderSearchResults(resultsList, results, selectPlace);
     resultsWrap.hidden = false;
     announce(`${results.length} places found. Choose one from the list.`);
+    loadResultPreviews(results, buttons);
   } catch (error) {
     showSearchError(error instanceof ApiError ? error.message : 'Search failed. Please try again.');
+  }
+}
+
+/** @type {AbortController | null} */
+let previewController = null;
+
+/**
+ * Fills in each disambiguation chip with its own live AQI, so identically-named places (a
+ * village in Iowa versus a capital of 30 million) are easy to tell apart at a glance.
+ * @param {Array<{ latitude: number, longitude: number }>} results
+ * @param {HTMLButtonElement[]} buttons same order as `results`, from renderSearchResults
+ */
+function loadResultPreviews(results, buttons) {
+  previewController?.abort();
+  const controller = new AbortController();
+  previewController = controller;
+  for (const [index, result] of results.entries()) {
+    const query = new URLSearchParams({
+      lat: String(result.latitude),
+      lon: String(result.longitude),
+    }).toString();
+    void fetchAirQuality(query, { signal: controller.signal })
+      .then((report) => setResultAqi(buttons[index], report))
+      .catch(() => setResultAqi(buttons[index], null));
   }
 }
 

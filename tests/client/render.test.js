@@ -6,6 +6,7 @@ import {
   renderReport,
   renderRichText,
   renderSearchResults,
+  setResultAqi,
 } from '../../public/js/render.js';
 import { makeHourly, makeSnapshot } from '../fixtures.ts';
 import { loadPage, sampleReport } from './dom.js';
@@ -81,6 +82,39 @@ describe('renderSearchResults', () => {
       latitude: 28.65,
       longitude: 77.23,
     });
+  });
+
+  it('fills in a live AQI preview once it loads, per chip', () => {
+    const list = byId(document, 'search-results');
+    const [first, second] = renderSearchResults(
+      list,
+      [
+        {
+          id: 1,
+          name: 'Delhi',
+          region: 'Delhi',
+          country: 'India',
+          latitude: 28.65,
+          longitude: 77.23,
+        },
+        {
+          id: 2,
+          name: 'Delhi',
+          region: 'California',
+          country: 'United States',
+          latitude: 37.43,
+          longitude: -120.78,
+        },
+      ],
+      vi.fn(),
+    );
+    expect(first.querySelector('.chip__aqi')?.textContent).toBe('');
+    setResultAqi(first, { aqi: 197, category: { id: 'unhealthy', label: 'Unhealthy' } });
+    expect(first.querySelector('.chip__aqi')?.textContent).toBe('AQI 197 · Unhealthy');
+    expect(first.querySelector('.chip__aqi')?.getAttribute('data-category')).toBe('unhealthy');
+
+    setResultAqi(second, null);
+    expect(second.querySelector('.chip__aqi')?.textContent).toBe('');
   });
 });
 

@@ -100,6 +100,8 @@ describe('rendering the redesigned page', () => {
     const hero = byId(document, 'reading');
     expect(hero.dataset.sky).toBe('partly_cloudy');
     expect(hero.dataset.time).toBe('day');
+    expect(hero.dataset.wind).toBe('calm');
+    expect(hero.dataset.temp).toBe('mild');
     expect(byId(document, 'scene').getAttribute('aria-label')).toBe(
       'Illustration of Delhi, India: partly cloudy, a thick haze over the skyline, and a person wearing an N95 respirator.',
     );
@@ -158,5 +160,14 @@ describe('rendering the redesigned page', () => {
       "The weather isn't pushing the air quality up or down right now.",
     );
     expect(byId(document, 'hero-levels').querySelector('dd')?.textContent).toBe('No data');
+  });
+
+  it('marks the scene strong-windy and cold when the weather is', () => {
+    const report = sampleReport(
+      makeSnapshot({ weather: makeWeather({ windSpeed: 35, temperature: 2 }) }),
+    );
+    renderReport(document, report, 'Delhi, India');
+    expect(byId(document, 'reading').dataset.wind).toBe('strong');
+    expect(byId(document, 'reading').dataset.temp).toBe('cold');
   });
 });

@@ -22,7 +22,9 @@ import {
   ratioLevel,
   relativeDay,
   scalePosition,
+  tempLevel,
   weatherIcon,
+  windLevel,
 } from './format.js';
 
 /**
@@ -137,18 +139,40 @@ export function renderRichText(container, text) {
  * @param {HTMLElement} list
  * @param {Array<{ id: number, name: string, region: string | null, country: string | null, latitude: number, longitude: number }>} results
  * @param {(place: { name: string, latitude: number, longitude: number }) => void} onSelect
+ * @returns {HTMLButtonElement[]} one button per result, in order, so a live AQI preview can be
+ *   filled in afterwards with {@link setResultAqi} without re-rendering the list
  */
 export function renderSearchResults(list, results, onSelect) {
-  list.replaceChildren(
-    ...results.map((result) => {
-      const name = formatPlaceName(result);
-      const button = h('button', { className: 'chip', text: name, attrs: { type: 'button' } });
-      button.addEventListener('click', () =>
-        onSelect({ name, latitude: result.latitude, longitude: result.longitude }),
-      );
-      return h('li', {}, [button]);
-    }),
-  );
+  const buttons = results.map((result) => {
+    const name = formatPlaceName(result);
+    const button = h('button', { className: 'chip chip--place', attrs: { type: 'button' } }, [
+      h('span', { className: 'chip__name', text: name }),
+      h('span', { className: 'chip__aqi' }),
+    ]);
+    button.addEventListener('click', () =>
+      onSelect({ name, latitude: result.latitude, longitude: result.longitude }),
+    );
+    return button;
+  });
+  list.replaceChildren(...buttons.map((button) => h('li', {}, [button])));
+  return buttons;
+}
+
+/**
+ * Fills in a search-result chip's live AQI preview, once it has loaded.
+ * @param {HTMLButtonElement} button one of the buttons {@link renderSearchResults} returned
+ * @param {{ aqi: number, category: { id: CategoryId, label: string } } | null} preview `null` if
+ *   the preview failed to load; the chip is still fully usable without it
+ */
+export function setResultAqi(button, preview) {
+  const aqi = /** @type {HTMLElement | null} */ (button.querySelector('.chip__aqi'));
+  if (!aqi) return;
+  if (!preview) {
+    aqi.textContent = '';
+    return;
+  }
+  aqi.dataset.category = preview.category.id;
+  aqi.textContent = `AQI ${preview.aqi} · ${preview.category.label}`;
 }
 
 /**
@@ -213,6 +237,8 @@ export function renderScene(doc, report, placeName) {
   const weather = report.weather;
   hero.dataset.sky = weather?.condition?.id ?? 'clear';
   hero.dataset.time = (weather ? weather.isDay : isDaytime(report.observedAt)) ? 'day' : 'night';
+  hero.dataset.wind = windLevel(weather?.windSpeed ?? null);
+  hero.dataset.temp = tempLevel(weather?.temperature ?? null);
   byId(doc, 'scene').setAttribute(
     'aria-label',
     describeScene(report.category.id, weather?.condition?.label ?? null, placeName),

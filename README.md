@@ -28,21 +28,21 @@ The cleanest hour of the day is often only a few hours away, but nobody tells yo
 
 ## What it does
 
-| Feature                           | What the user gets                                                                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| City search and "use my location" | Live air quality and weather for any place worldwide. Press `/` to jump to search from anywhere; `Escape` closes the results                                             |
-| Live scene                        | An original illustration of the city that follows the data: sky and time of day from the live weather, haze and drifting particles from the AQI                          |
-| A face for the numbers            | The person in the scene smiles and waves in clean air, then puts on a cloth mask, an N95, squints and coughs as the air gets worse                                       |
-| Current reading                   | US AQI on a six-band colour scale, EPA category, plain-language summary, PM2.5 and PM10, and the main pollutant against the WHO guideline                                |
-| Weather now                       | Temperature, feels-like, humidity, wind speed and direction, and UV index                                                                                                |
-| Weather and the air               | Rule-based notes on how the weather is shaping the air: still wind trapping pollution, rain washing particles out, fog, humidity haze, heat, strong UV                   |
-| Shareable links                   | The address bar always points at the current place (`?lat=…&lon=…&name=…`), and a Share button sends or copies it                                                        |
-| Personal risk                     | A risk level (low, moderate, high, very high) for _this person and this activity_, with a short list of specific actions                                                 |
-| Best time to go outside           | The cleanest 2-hour daytime window in the next 36 hours, plus the trend over the next 6 hours and the day's peak                                                         |
-| 24-hour forecast ribbon           | One bar per hour, coloured by AQI category, with the best window outlined. Also available as a data table                                                                |
-| Pollutant breakdown               | PM2.5, PM10, NO₂, O₃, SO₂ and CO compared with the WHO 2021 guidelines                                                                                                   |
-| Ask AirWise (chat)                | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes |
-| Always works                      | Without an API key, or if the model is unavailable, a rule-based assistant answers from the same data, so users still get an answer                                      |
+| Feature                           | What the user gets                                                                                                                                                                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| City search and "use my location" | Live air quality and weather for any place worldwide. Press `/` to jump to search from anywhere; `Escape` closes the results. Same-named places (five towns called Delhi) show their own state/country and their own live AQI, so the real one is obvious before you click |
+| Live scene                        | An original illustration of the city that follows the data: sky and time of day from the live weather, haze and drifting particles from the AQI                                                                                                                            |
+| A face for the numbers            | The person in the scene smiles and waves in clean air, then puts on a cloth mask, an N95, squints and coughs as the air gets worse — and reacts to the weather too: a scarf and loose hair flutter in real wind, a shiver and visible breath in the cold                   |
+| Current reading                   | US AQI on a six-band colour scale, EPA category, plain-language summary, PM2.5 and PM10, and the main pollutant against the WHO guideline                                                                                                                                  |
+| Weather now                       | Temperature, feels-like, humidity, wind speed and direction, and UV index                                                                                                                                                                                                  |
+| Weather and the air               | Rule-based notes on how the weather is shaping the air: still wind trapping pollution, rain washing particles out, fog, humidity haze, heat, strong UV                                                                                                                     |
+| Shareable links                   | The address bar always points at the current place (`?lat=…&lon=…&name=…`), and a Share button sends or copies it                                                                                                                                                          |
+| Personal risk                     | A risk level (low, moderate, high, very high) for _this person and this activity_, with a short list of specific actions                                                                                                                                                   |
+| Best time to go outside           | The cleanest 2-hour daytime window in the next 36 hours, plus the trend over the next 6 hours and the day's peak                                                                                                                                                           |
+| 24-hour forecast ribbon           | One bar per hour, coloured by AQI category, with the best window outlined. Also available as a data table                                                                                                                                                                  |
+| Pollutant breakdown               | PM2.5, PM10, NO₂, O₃, SO₂ and CO compared with the WHO 2021 guidelines                                                                                                                                                                                                     |
+| Ask AirWise (chat)                | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes                                                                                                   |
+| Always works                      | Without an API key, or if the model is unavailable, a rule-based assistant answers from the same data, so users still get an answer                                                                                                                                        |
 
 ## Approach and logic
 
@@ -278,8 +278,10 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - Fully keyboard operable, visible focus rings, 44 px targets, a `/` shortcut to search, and focus
   moves to the result after a place is chosen.
 - All motion (drifting clouds, rain, particles, the waving person, the counting number) runs only
-  when the visitor hasn't asked for reduced motion. Also respects `prefers-color-scheme` and
-  forced-colours mode. The layout works on a 375 px phone with no horizontal scrolling.
+  when the visitor hasn't asked for reduced motion. Also respects forced-colours mode. The layout
+  works on a 375 px phone with no horizontal scrolling.
+- The page opens in light mode regardless of the system theme; a toggle in the header switches to
+  dark and remembers the choice (`localStorage`), rather than silently following OS preference.
 - Typefaces: **Atkinson Hyperlegible Next** for body text, designed by the Braille Institute for
   low-vision readers, and **Unbounded** for headings and numbers, including a giant, low-opacity
   repeat of the current AQI category behind the reading.

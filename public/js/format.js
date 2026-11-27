@@ -47,12 +47,23 @@ export function relativeDay(target, reference) {
 }
 
 /**
+ * True when the region name is just the city's own name dressed up, e.g. "National Capital
+ * Territory of Delhi" for the city "Delhi" — showing both would read as a duplicate, not a
+ * disambiguator.
+ * @param {string} region
+ * @param {string} name
+ */
+function isSelfReferentialRegion(region, name) {
+  return region.toLowerCase().includes(name.toLowerCase());
+}
+
+/**
  * Human-readable place name, without repeating the city as its own region.
  * @param {{ name: string, region?: string | null, country?: string | null }} place
  */
 export function formatPlaceName(place) {
   const parts = [place.name];
-  if (place.region && place.region !== place.name) parts.push(place.region);
+  if (place.region && !isSelfReferentialRegion(place.region, place.name)) parts.push(place.region);
   if (place.country) parts.push(place.country);
   return parts.join(', ');
 }
@@ -189,6 +200,30 @@ export function formatHumidity(value) {
 export function formatWind(speed, from) {
   if (speed === null) return 'No data';
   return `${Math.round(speed)} km/h${from ? ` from ${from}` : ''}`;
+}
+
+/**
+ * How hard the wind tugs at the scene's loose edges: the scarf, hair and clouds.
+ * @param {number | null} speed km/h
+ * @returns {'calm' | 'breezy' | 'strong'}
+ */
+export function windLevel(speed) {
+  if (speed === null) return 'calm';
+  if (speed >= 30) return 'strong';
+  if (speed >= 12) return 'breezy';
+  return 'calm';
+}
+
+/**
+ * How the person's body reacts to the temperature: shivering, neutral, or sweating from heat.
+ * @param {number | null} temperature °C
+ * @returns {'cold' | 'mild' | 'hot'}
+ */
+export function tempLevel(temperature) {
+  if (temperature === null) return 'mild';
+  if (temperature <= 8) return 'cold';
+  if (temperature >= 32) return 'hot';
+  return 'mild';
 }
 
 /**

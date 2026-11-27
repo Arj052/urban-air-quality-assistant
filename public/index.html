@@ -9,8 +9,7 @@
       content="Live air quality and weather for your city, what it means for your health, and the best time to go outside."
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ece6dc" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1418" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ece6dc" id="theme-color-meta" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -190,6 +189,28 @@
         <button type="button" id="locate-button" class="button button--outline locate">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-locate" /></svg>
           <span>Locate me</span>
+        </button>
+        <button
+          type="button"
+          id="theme-toggle"
+          class="button button--outline theme-toggle"
+          aria-pressed="false"
+        >
+          <svg
+            class="icon theme-toggle__icon theme-toggle__icon--moon"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <use href="#i-moon" />
+          </svg>
+          <svg
+            class="icon theme-toggle__icon theme-toggle__icon--sun"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <use href="#i-sun" />
+          </svg>
+          <span id="theme-toggle-label">Dark mode</span>
         </button>
       </div>
       <div id="search-results-wrap" class="search-results" hidden>
@@ -529,7 +550,7 @@
                 <path class="char__jacket" d="M326 352c-2-32 4-58 20-64h28c16 6 22 32 20 64Z" />
                 <path class="char__zip" d="M360 292v56M341 330h8M371 330h8" />
                 <path class="char__scarf" d="M339 288c10 8 32 8 42 0l2-9c-12 6-34 6-46 0Z" />
-                <path class="char__scarf" d="M370 292l6 18 8-3-5-16Z" />
+                <path class="char__scarf char__scarf-tail" d="M370 292l6 18 8-3-5-16Z" />
                 <circle class="char__skin" cx="326" cy="250" r="7" />
                 <circle class="char__skin" cx="394" cy="250" r="7" />
                 <circle class="char__skin" cx="360" cy="246" r="34" />

@@ -9,7 +9,7 @@ const KEY = 'airwise:v1';
 /**
  * @typedef {{ name: string, latitude: number, longitude: number }} SavedPlace
  * @typedef {{ conditions: string[], ageGroup: string, activity: string }} SavedProfile
- * @typedef {{ place?: SavedPlace, profile?: SavedProfile }} SavedState
+ * @typedef {{ place?: SavedPlace, profile?: SavedProfile, theme?: 'light' | 'dark' }} SavedState
  */
 
 /**
