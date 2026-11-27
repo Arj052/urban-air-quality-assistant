@@ -5,6 +5,7 @@ import {
   h,
   renderReport,
   renderRichText,
+  renderSearchMessage,
   renderSearchResults,
   setResultAqi,
 } from '../../public/js/render.js';
@@ -57,64 +58,67 @@ describe('renderRichText', () => {
 });
 
 describe('renderSearchResults', () => {
-  it('renders a button per place and reports the selection', () => {
-    const list = byId(document, 'search-results');
-    const onSelect = vi.fn();
-    renderSearchResults(
-      list,
-      [
-        {
-          id: 1,
-          name: 'Delhi',
-          region: 'Delhi',
-          country: 'India',
-          latitude: 28.65,
-          longitude: 77.23,
-        },
-      ],
-      onSelect,
-    );
-    const button = list.querySelector('button');
-    expect(button?.textContent).toBe('Delhi, India');
-    button?.click();
-    expect(onSelect).toHaveBeenCalledWith({
-      name: 'Delhi, India',
+  const DELHIS = [
+    {
+      id: 1,
+      name: 'Delhi',
+      region: 'National Capital Territory of Delhi',
+      country: 'India',
       latitude: 28.65,
       longitude: 77.23,
+    },
+    {
+      id: 2,
+      name: 'Delhi',
+      region: 'California',
+      country: 'United States',
+      latitude: 37.43,
+      longitude: -120.78,
+    },
+  ];
+
+  it('renders one listbox option per place and reports the selection', () => {
+    const list = byId(document, 'search-results');
+    const onSelect = vi.fn();
+    const [first, second] = renderSearchResults(list, DELHIS, onSelect);
+    expect(list.querySelectorAll('[role="option"]')).toHaveLength(2);
+    expect(first?.id).toBe('search-option-0');
+    expect(first?.getAttribute('aria-selected')).toBe('false');
+    expect(first?.querySelector('.result__name')?.textContent).toBe('Delhi');
+    expect(first?.querySelector('.result__where')?.textContent).toBe('India');
+    expect(second?.querySelector('.result__where')?.textContent).toBe('California, United States');
+    second?.click();
+    expect(onSelect).toHaveBeenCalledWith({
+      name: 'Delhi, California, United States',
+      latitude: 37.43,
+      longitude: -120.78,
     });
   });
 
-  it('fills in a live AQI preview once it loads, per chip', () => {
+  it('fills in a live AQI preview once it loads, per row', () => {
     const list = byId(document, 'search-results');
-    const [first, second] = renderSearchResults(
-      list,
-      [
-        {
-          id: 1,
-          name: 'Delhi',
-          region: 'Delhi',
-          country: 'India',
-          latitude: 28.65,
-          longitude: 77.23,
-        },
-        {
-          id: 2,
-          name: 'Delhi',
-          region: 'California',
-          country: 'United States',
-          latitude: 37.43,
-          longitude: -120.78,
-        },
-      ],
-      vi.fn(),
-    );
-    expect(first.querySelector('.chip__aqi')?.textContent).toBe('');
+    const [first, second] = renderSearchResults(list, DELHIS, vi.fn());
+    if (!first || !second) throw new Error('expected two rows');
+    expect(first.querySelector('.result__aqi')?.textContent).toBe('');
     setResultAqi(first, { aqi: 197, category: { id: 'unhealthy', label: 'Unhealthy' } });
-    expect(first.querySelector('.chip__aqi')?.textContent).toBe('AQI 197 · Unhealthy');
-    expect(first.querySelector('.chip__aqi')?.getAttribute('data-category')).toBe('unhealthy');
+    const aqi = first.querySelector('.result__aqi');
+    expect(aqi?.textContent).toBe('AQI 197 Unhealthy');
+    expect(aqi?.querySelector('.result__aqi-value')?.textContent).toBe('197');
+    expect(aqi?.getAttribute('data-category')).toBe('unhealthy');
 
+    setResultAqi(first, null);
+    expect(first.querySelector('.result__aqi')?.textContent).toBe('');
+    expect(first.querySelector('.result__aqi')?.hasAttribute('data-category')).toBe(false);
     setResultAqi(second, null);
-    expect(second.querySelector('.chip__aqi')?.textContent).toBe('');
+    expect(second.querySelector('.result__aqi')?.textContent).toBe('');
+  });
+
+  it('shows a message row that is not selectable', () => {
+    const list = byId(document, 'search-results');
+    renderSearchMessage(list, 'No places match "zzz"');
+    const row = list.querySelector('[role="option"]');
+    expect(row?.textContent).toBe('No places match "zzz"');
+    expect(row?.getAttribute('aria-disabled')).toBe('true');
   });
 });
 

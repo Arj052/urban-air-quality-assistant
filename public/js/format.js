@@ -203,7 +203,7 @@ export function formatWind(speed, from) {
 }
 
 /**
- * How hard the wind tugs at the scene's loose edges: the scarf, hair and clouds.
+ * How fast the clouds in the scene drift.
  * @param {number | null} speed km/h
  * @returns {'calm' | 'breezy' | 'strong'}
  */
@@ -215,18 +215,6 @@ export function windLevel(speed) {
 }
 
 /**
- * How the person's body reacts to the temperature: shivering, neutral, or sweating from heat.
- * @param {number | null} temperature °C
- * @returns {'cold' | 'mild' | 'hot'}
- */
-export function tempLevel(temperature) {
-  if (temperature === null) return 'mild';
-  if (temperature <= 8) return 'cold';
-  if (temperature >= 32) return 'hot';
-  return 'mild';
-}
-
-/**
  * @param {number | null} index
  * @param {{ label: string } | null} uv
  */
@@ -235,14 +223,14 @@ export function formatUv(index, uv) {
   return `${Math.round(index)}, ${uv.label.toLowerCase()}`;
 }
 
-/** @type {Readonly<Record<CategoryId, [string, string]>>} haze and person for each category */
+/** @type {Readonly<Record<CategoryId, string>>} how far you can see through the air */
 const SCENE_PHRASES = Object.freeze({
-  good: ['clear air', 'smiling and waving'],
-  moderate: ['a light haze', 'looking calm'],
-  unhealthy_sensitive: ['a noticeable haze', 'wearing a cloth mask'],
-  unhealthy: ['a thick haze', 'wearing an N95 respirator'],
-  very_unhealthy: ['heavy smog', 'wearing an N95 respirator and squinting'],
-  hazardous: ['dense smog', 'wearing an N95 respirator and coughing'],
+  good: 'clear air, the skyline sharp to the horizon',
+  moderate: 'a light haze softening the distant towers',
+  unhealthy_sensitive: 'a noticeable haze over the far skyline',
+  unhealthy: 'thick haze hiding the distant towers',
+  very_unhealthy: 'heavy smog, only the nearest buildings clear',
+  hazardous: 'dense smog swallowing the skyline',
 });
 
 /**
@@ -252,9 +240,8 @@ const SCENE_PHRASES = Object.freeze({
  * @param {string} placeName
  */
 export function describeScene(category, skyLabel, placeName) {
-  const [haze, person] = SCENE_PHRASES[category];
   const sky = skyLabel ? skyLabel.toLowerCase() : 'the sky';
-  return `Illustration of ${placeName}: ${sky}, ${haze} over the skyline, and a person ${person}.`;
+  return `View of ${placeName}: ${sky}, ${SCENE_PHRASES[category]}.`;
 }
 
 /**

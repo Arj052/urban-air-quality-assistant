@@ -3,7 +3,8 @@
 import { ApiError, fetchAirQuality, searchLocations } from './api.js';
 import { Chat } from './chat.js';
 import { airQualityQuery, placeFromQuery, placeQuery } from './format.js';
-import { byId, renderReport, renderSearchResults, setResultAqi } from './render.js';
+import { byId, renderReport } from './render.js';
+import { MIN_QUERY, SearchBox } from './search.js';
 import { loadState, saveState } from './storage.js';
 
 /** @typedef {{ name: string, latitude: number, longitude: number }} Place */
@@ -165,76 +166,37 @@ async function loadReport({ focus = false } = {}) {
 /** @param {Place} place */
 function selectPlace(place) {
   state.place = place;
-  resultsWrap.hidden = true;
   persist();
   void loadReport({ focus: true });
 }
 
+const searchBox = new SearchBox({
+  input: searchInput,
+  panel: resultsWrap,
+  list: resultsList,
+  search: (query, { signal }) => searchLocations(query, { signal }),
+  preview: ({ latitude, longitude }, { signal }) =>
+    fetchAirQuality(
+      new URLSearchParams({ lat: String(latitude), lon: String(longitude) }).toString(),
+      { signal },
+    ),
+  onSelect: selectPlace,
+  announce,
+});
+
 /**
+ * Searches for `query` and goes straight to the best match (Enter in the box, or a quick pick).
  * @param {string} query
- * @param {{ pickFirst?: boolean }} [options]
  */
-async function runSearch(query, { pickFirst = false } = {}) {
-  const trimmed = query.trim();
-  if (trimmed.length < 2) {
+async function runSearch(query) {
+  if (query.trim().length < MIN_QUERY) {
     showSearchError('Enter at least 2 letters of a city name.');
     searchInput.focus();
     return;
   }
   showSearchError('');
-  announce('Searching.');
-  try {
-    const results = await searchLocations(trimmed);
-    if (results.length === 0) {
-      showSearchError(`No places match "${trimmed}". Check the spelling or try a nearby city.`);
-      announce('No places found.');
-      return;
-    }
-    if (pickFirst || results.length === 1) {
-      renderSearchResults(resultsList, results.slice(0, 1), selectPlace);
-      selectPlace(placeFrom(results[0]));
-      return;
-    }
-    const buttons = renderSearchResults(resultsList, results, selectPlace);
-    resultsWrap.hidden = false;
-    announce(`${results.length} places found. Choose one from the list.`);
-    loadResultPreviews(results, buttons);
-  } catch (error) {
-    showSearchError(error instanceof ApiError ? error.message : 'Search failed. Please try again.');
-  }
-}
-
-/** @type {AbortController | null} */
-let previewController = null;
-
-/**
- * Fills in each disambiguation chip with its own live AQI, so identically-named places (a
- * village in Iowa versus a capital of 30 million) are easy to tell apart at a glance.
- * @param {Array<{ latitude: number, longitude: number }>} results
- * @param {HTMLButtonElement[]} buttons same order as `results`, from renderSearchResults
- */
-function loadResultPreviews(results, buttons) {
-  previewController?.abort();
-  const controller = new AbortController();
-  previewController = controller;
-  for (const [index, result] of results.entries()) {
-    const query = new URLSearchParams({
-      lat: String(result.latitude),
-      lon: String(result.longitude),
-    }).toString();
-    void fetchAirQuality(query, { signal: controller.signal })
-      .then((report) => setResultAqi(buttons[index], report))
-      .catch(() => setResultAqi(buttons[index], null));
-  }
-}
-
-/**
- * @param {{ name: string, region: string | null, country: string | null, latitude: number, longitude: number }} result
- * @returns {Place}
- */
-function placeFrom(result) {
-  const name = [result.name, result.country].filter(Boolean).join(', ');
-  return { name, latitude: result.latitude, longitude: result.longitude };
+  searchInput.value = query.trim();
+  await searchBox.submit();
 }
 
 function locate() {
@@ -272,12 +234,6 @@ searchForm.addEventListener('submit', (event) => {
   void runSearch(searchInput.value);
 });
 searchInput.addEventListener('input', () => showSearchError(''));
-searchInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !resultsWrap.hidden) {
-    resultsWrap.hidden = true;
-    announce('Search results closed.');
-  }
-});
 // "/" jumps to the search box from anywhere on the page, unless you're typing somewhere.
 doc.addEventListener('keydown', (event) => {
   if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -314,15 +270,37 @@ shareButton.addEventListener('click', async () => {
 byId(doc, 'retry-button').addEventListener('click', () => void loadReport());
 for (const chip of doc.querySelectorAll('.quick-picks .chip')) {
   const button = /** @type {HTMLButtonElement} */ (chip);
-  button.addEventListener(
-    'click',
-    () => void runSearch(button.dataset.city ?? '', { pickFirst: true }),
-  );
+  button.addEventListener('click', () => void runSearch(button.dataset.city ?? ''));
 }
 profileForm.addEventListener('change', () => {
   state.profile = readProfile();
   persist();
   void loadReport();
+});
+
+const assistant = byId(doc, 'assistant');
+const assistantLauncher = byId(doc, 'assistant-launcher');
+const chatInput = /** @type {HTMLTextAreaElement} */ (byId(doc, 'chat-input'));
+
+/** @param {boolean} open */
+function setAssistantOpen(open) {
+  assistant.hidden = !open;
+  assistantLauncher.setAttribute('aria-expanded', String(open));
+  // Focus follows the panel: into the question box on open, back to the launcher on close.
+  (open ? chatInput : assistantLauncher).focus();
+}
+
+assistantLauncher.addEventListener('click', () =>
+  setAssistantOpen(assistantLauncher.getAttribute('aria-expanded') !== 'true'),
+);
+byId(doc, 'assistant-close').addEventListener('click', () => setAssistantOpen(false));
+assistant.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setAssistantOpen(false);
+});
+// The section nav's "Ask Aerhaven" link opens the panel instead of scrolling to it.
+doc.querySelector('.section-nav a[href="#assistant"]')?.addEventListener('click', (event) => {
+  event.preventDefault();
+  setAssistantOpen(true);
 });
 
 new Chat({

@@ -54,7 +54,7 @@ describe('Chat', () => {
     expect(reply?.getAttribute('aria-busy')).toBe('false');
     expect(reply?.querySelector('strong')?.textContent).toBe('N95');
     expect(reply?.querySelector('.message__source')?.textContent).toMatch(/Claude/);
-    expect(byId(document, 'chat-status').textContent).toBe('Inhale says: Not now. - Wear an N95');
+    expect(byId(document, 'chat-status').textContent).toBe('Aerhaven says: Not now. - Wear an N95');
     expect(chat.history).toEqual([
       { role: 'user', content: 'Can I run?' },
       { role: 'assistant', content: 'Not now. - Wear an **N95**' },

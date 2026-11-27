@@ -14,7 +14,7 @@ const MAX_HISTORY_TURNS = 8;
 
 const SOURCE_NOTES = {
   claude: 'Answered by Claude using the live readings.',
-  rules: "Answered by Inhale's built-in guidance using the live readings.",
+  rules: "Answered by Aerhaven's built-in guidance using the live readings.",
 };
 
 /**
@@ -113,7 +113,7 @@ export class Chat {
     );
     this.log.append(message);
     message.scrollIntoView({ block: 'nearest' });
-    this.status.textContent = 'Inhale is answering.';
+    this.status.textContent = 'Aerhaven is answering.';
     this.setBusy(true);
 
     let answer = '';
@@ -137,7 +137,7 @@ export class Chat {
         { role: 'assistant', content: answer },
       );
       this.history = this.history.slice(-MAX_HISTORY_TURNS);
-      this.status.textContent = `Inhale says: ${answer.replace(/\*\*/g, '')}`;
+      this.status.textContent = `Aerhaven says: ${answer.replace(/\*\*/g, '')}`;
     } catch (error) {
       const text =
         error instanceof ApiError

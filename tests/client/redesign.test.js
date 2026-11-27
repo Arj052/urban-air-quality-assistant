@@ -59,12 +59,12 @@ describe('scale and weather helpers', () => {
     expect(formatUv(null, null)).toBe('No data');
   });
 
-  it('describes the illustration for screen readers', () => {
+  it('describes the view for screen readers by how much of the skyline the air hides', () => {
     expect(describeScene('unhealthy', 'Clear night', 'Delhi, India')).toBe(
-      'Illustration of Delhi, India: clear night, a thick haze over the skyline, and a person wearing an N95 respirator.',
+      'View of Delhi, India: clear night, thick haze hiding the distant towers.',
     );
     expect(describeScene('good', null, 'Oslo')).toBe(
-      'Illustration of Oslo: the sky, clear air over the skyline, and a person smiling and waving.',
+      'View of Oslo: the sky, clear air, the skyline sharp to the horizon.',
     );
   });
 });
@@ -101,9 +101,8 @@ describe('rendering the redesigned page', () => {
     expect(hero.dataset.sky).toBe('partly_cloudy');
     expect(hero.dataset.time).toBe('day');
     expect(hero.dataset.wind).toBe('calm');
-    expect(hero.dataset.temp).toBe('mild');
     expect(byId(document, 'scene').getAttribute('aria-label')).toBe(
-      'Illustration of Delhi, India: partly cloudy, a thick haze over the skyline, and a person wearing an N95 respirator.',
+      'View of Delhi, India: partly cloudy, thick haze hiding the distant towers.',
     );
     expect(byId(document, 'scene-caption').textContent).toBe('Drawn from live data at 16:00');
     expect(byId(document, 'aqi-marker').style.getPropertyValue('--pos')).toBe('60.7');
@@ -162,12 +161,9 @@ describe('rendering the redesigned page', () => {
     expect(byId(document, 'hero-levels').querySelector('dd')?.textContent).toBe('No data');
   });
 
-  it('marks the scene strong-windy and cold when the weather is', () => {
-    const report = sampleReport(
-      makeSnapshot({ weather: makeWeather({ windSpeed: 35, temperature: 2 }) }),
-    );
+  it('marks the scene windy when the wind is strong', () => {
+    const report = sampleReport(makeSnapshot({ weather: makeWeather({ windSpeed: 35 }) }));
     renderReport(document, report, 'Delhi, India');
     expect(byId(document, 'reading').dataset.wind).toBe('strong');
-    expect(byId(document, 'reading').dataset.temp).toBe('cold');
   });
 });

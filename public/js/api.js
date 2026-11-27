@@ -1,5 +1,5 @@
 // @ts-check
-/** Thin client for the Inhale API. */
+/** Thin client for the Aerhaven API. */
 
 export class ApiError extends Error {
   /**
@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-const NETWORK_MESSAGE = 'Could not reach Inhale. Check your connection and try again.';
+const NETWORK_MESSAGE = 'Could not reach Aerhaven. Check your connection and try again.';
 
 /**
  * @param {string} path

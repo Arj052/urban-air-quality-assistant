@@ -22,7 +22,6 @@ import {
   ratioLevel,
   relativeDay,
   scalePosition,
-  tempLevel,
   weatherIcon,
   windLevel,
 } from './format.js';
@@ -136,43 +135,78 @@ export function renderRichText(container, text) {
 }
 
 /**
- * @param {HTMLElement} list
+ * Suggestions for the search combobox: one `role="option"` row per place, the place on the left
+ * and its own live AQI on the right once {@link setResultAqi} fills it in.
+ * @param {HTMLElement} list the `role="listbox"` element
  * @param {Array<{ id: number, name: string, region: string | null, country: string | null, latitude: number, longitude: number }>} results
  * @param {(place: { name: string, latitude: number, longitude: number }) => void} onSelect
- * @returns {HTMLButtonElement[]} one button per result, in order, so a live AQI preview can be
- *   filled in afterwards with {@link setResultAqi} without re-rendering the list
+ * @returns {HTMLLIElement[]} one option per result, in order
  */
 export function renderSearchResults(list, results, onSelect) {
-  const buttons = results.map((result) => {
+  const options = results.map((result, index) => {
     const name = formatPlaceName(result);
-    const button = h('button', { className: 'chip chip--place', attrs: { type: 'button' } }, [
-      h('span', { className: 'chip__name', text: name }),
-      h('span', { className: 'chip__aqi' }),
-    ]);
-    button.addEventListener('click', () =>
+    const where = name.slice(result.name.length + 2);
+    const option = h(
+      'li',
+      {
+        className: 'result',
+        attrs: { role: 'option', id: `search-option-${index}`, 'aria-selected': 'false' },
+      },
+      [
+        h('span', { className: 'result__place' }, [
+          h('span', { className: 'result__name', text: result.name }),
+          h('span', { className: 'result__where', text: where }),
+        ]),
+        h('span', { className: 'result__aqi' }),
+      ],
+    );
+    // Keep focus in the input while the pointer is down, so the list doesn't close mid-click.
+    option.addEventListener('mousedown', (event) => event.preventDefault());
+    option.addEventListener('click', () =>
       onSelect({ name, latitude: result.latitude, longitude: result.longitude }),
     );
-    return button;
+    return option;
   });
-  list.replaceChildren(...buttons.map((button) => h('li', {}, [button])));
-  return buttons;
+  list.replaceChildren(...options);
+  return options;
 }
 
 /**
- * Fills in a search-result chip's live AQI preview, once it has loaded.
- * @param {HTMLButtonElement} button one of the buttons {@link renderSearchResults} returned
- * @param {{ aqi: number, category: { id: CategoryId, label: string } } | null} preview `null` if
- *   the preview failed to load; the chip is still fully usable without it
+ * A single, unselectable row explaining why there are no suggestions.
+ * @param {HTMLElement} list
+ * @param {string} message
  */
-export function setResultAqi(button, preview) {
-  const aqi = /** @type {HTMLElement | null} */ (button.querySelector('.chip__aqi'));
+export function renderSearchMessage(list, message) {
+  list.replaceChildren(
+    h('li', {
+      className: 'result result--message',
+      text: message,
+      attrs: { role: 'option', 'aria-disabled': 'true' },
+    }),
+  );
+}
+
+/**
+ * Fills in a suggestion's live AQI once it has loaded.
+ * @param {HTMLElement} option one of the rows {@link renderSearchResults} returned
+ * @param {{ aqi: number, category: { id: CategoryId, label: string } } | null} preview `null` if
+ *   the preview failed to load; the row is still fully usable without it
+ */
+export function setResultAqi(option, preview) {
+  const aqi = /** @type {HTMLElement | null} */ (option.querySelector('.result__aqi'));
   if (!aqi) return;
   if (!preview) {
-    aqi.textContent = '';
+    aqi.replaceChildren();
+    delete aqi.dataset.category;
     return;
   }
   aqi.dataset.category = preview.category.id;
-  aqi.textContent = `AQI ${preview.aqi} · ${preview.category.label}`;
+  aqi.replaceChildren(
+    h('span', { className: 'visually-hidden', text: 'AQI ' }),
+    h('span', { className: 'result__aqi-value', text: String(preview.aqi) }),
+    ' ',
+    h('span', { className: 'result__aqi-label', text: preview.category.label }),
+  );
 }
 
 /**
@@ -227,7 +261,7 @@ export function renderReading(doc, report, placeName) {
 
 /**
  * Points the illustration at the live conditions: sky and time of day from the weather (or the
- * local clock when weather is missing). Haze, particles and the person follow body[data-air].
+ * local clock when weather is missing). Smog and particles follow body[data-air].
  * @param {Document} doc
  * @param {Report} report
  * @param {string} placeName
@@ -238,7 +272,6 @@ export function renderScene(doc, report, placeName) {
   hero.dataset.sky = weather?.condition?.id ?? 'clear';
   hero.dataset.time = (weather ? weather.isDay : isDaytime(report.observedAt)) ? 'day' : 'night';
   hero.dataset.wind = windLevel(weather?.windSpeed ?? null);
-  hero.dataset.temp = tempLevel(weather?.temperature ?? null);
   byId(doc, 'scene').setAttribute(
     'aria-label',
     describeScene(report.category.id, weather?.condition?.label ?? null, placeName),

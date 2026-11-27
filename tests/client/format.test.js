@@ -11,7 +11,6 @@ import {
   hourOf,
   ratioLevel,
   relativeDay,
-  tempLevel,
   windLevel,
 } from '../../public/js/format.js';
 
@@ -41,17 +40,12 @@ describe('client format helpers', () => {
     expect(formatPlaceName({ name: 'Somewhere', region: null, country: null })).toBe('Somewhere');
   });
 
-  it('grades wind and temperature for the scene animation', () => {
+  it('grades wind for the scene animation', () => {
     expect(windLevel(null)).toBe('calm');
     expect(windLevel(4.3)).toBe('calm');
     expect(windLevel(12)).toBe('breezy');
     expect(windLevel(29.9)).toBe('breezy');
     expect(windLevel(30)).toBe('strong');
-
-    expect(tempLevel(null)).toBe('mild');
-    expect(tempLevel(8)).toBe('cold');
-    expect(tempLevel(21.4)).toBe('mild');
-    expect(tempLevel(32)).toBe('hot');
   });
 
   it('describes the best window and trend', () => {

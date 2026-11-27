@@ -1,15 +1,15 @@
-# Inhale: Urban Air Quality Assistant
+# Aerhaven: Urban Air Quality Assistant
 
-Inhale turns live air-pollution and weather data for any city into a personal decision: **is it safe for
+Aerhaven turns live air-pollution and weather data for any city into a personal decision: **is it safe for
 me to go outside right now, what should I do about it, and when is the air cleanest today?**
 It combines a deterministic health-risk engine with a Claude-powered chat assistant that answers
 follow-up questions using the same live data.
 
 ![CI](https://github.com/Arj052/urban-air-quality-assistant/actions/workflows/ci.yml/badge.svg)
 
-![Inhale on desktop: Delhi at AQI 226 on a clear night, with the live city scene showing haze and a person in an N95 mask, and the weather strip below](docs/screenshot-desktop.png)
+![Aerhaven on desktop: Delhi at AQI 238 on a clear night, with the live view of the skyline fading into smog, and the weather strip below](docs/screenshot-desktop.png)
 
-<img src="docs/screenshot-mobile.png" alt="Inhale on a phone: the same Delhi reading, scene and weather stacked in one column" width="300">
+<img src="docs/screenshot-mobile.png" alt="Aerhaven on a phone: the same Delhi reading, view and weather stacked in one column" width="300">
 
 ---
 
@@ -28,21 +28,20 @@ The cleanest hour of the day is often only a few hours away, but nobody tells yo
 
 ## What it does
 
-| Feature                           | What the user gets                                                                                                                                                                                                                                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| City search and "use my location" | Live air quality and weather for any place worldwide. Press `/` to jump to search from anywhere; `Escape` closes the results. Same-named places (five towns called Delhi) show their own state/country and their own live AQI, so the real one is obvious before you click |
-| Live scene                        | An original illustration of the city that follows the data: sky and time of day from the live weather, haze and drifting particles from the AQI                                                                                                                            |
-| A face for the numbers            | The person in the scene smiles and waves in clean air, then puts on a cloth mask, an N95, squints and coughs as the air gets worse — and reacts to the weather too: a scarf and loose hair flutter in real wind, a shiver and visible breath in the cold                   |
-| Current reading                   | US AQI on a six-band colour scale, EPA category, plain-language summary, PM2.5 and PM10, and the main pollutant against the WHO guideline                                                                                                                                  |
-| Weather now                       | Temperature, feels-like, humidity, wind speed and direction, and UV index                                                                                                                                                                                                  |
-| Weather and the air               | Rule-based notes on how the weather is shaping the air: still wind trapping pollution, rain washing particles out, fog, humidity haze, heat, strong UV                                                                                                                     |
-| Shareable links                   | The address bar always points at the current place (`?lat=…&lon=…&name=…`), and a Share button sends or copies it                                                                                                                                                          |
-| Personal risk                     | A risk level (low, moderate, high, very high) for _this person and this activity_, with a short list of specific actions                                                                                                                                                   |
-| Best time to go outside           | The cleanest 2-hour daytime window in the next 36 hours, plus the trend over the next 6 hours and the day's peak                                                                                                                                                           |
-| 24-hour forecast ribbon           | One bar per hour, coloured by AQI category, with the best window outlined. Also available as a data table                                                                                                                                                                  |
-| Pollutant breakdown               | PM2.5, PM10, NO₂, O₃, SO₂ and CO compared with the WHO 2021 guidelines                                                                                                                                                                                                     |
-| Ask Inhale (chat)                 | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes                                                                                                   |
-| Always works                      | Without an API key, or if the model is unavailable, a rule-based assistant answers from the same data, so users still get an answer                                                                                                                                        |
+| Feature                           | What the user gets                                                                                                                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| City search and "use my location" | Live air quality and weather for any place worldwide. Suggestions appear as you type, each with its state/country and its own live AQI, so the real Delhi is obvious among five towns of that name; arrow keys and Enter to choose, `/` to jump to search from anywhere |
+| Live view                         | A rendered skyline that follows the data: sky colour from the live weather and local time, and smog layered between near and far buildings by the AQI, so dirty air hides the distant towers first, as on a real polluted day                                           |
+| Current reading                   | US AQI on a six-band colour scale, EPA category, plain-language summary, PM2.5 and PM10, and the main pollutant against the WHO guideline                                                                                                                               |
+| Weather now                       | Temperature, feels-like, humidity, wind speed and direction, and UV index                                                                                                                                                                                               |
+| Weather and the air               | Rule-based notes on how the weather is shaping the air: still wind trapping pollution, rain washing particles out, fog, humidity haze, heat, strong UV                                                                                                                  |
+| Shareable links                   | The address bar always points at the current place (`?lat=…&lon=…&name=…`), and a Share button sends or copies it                                                                                                                                                       |
+| Personal risk                     | A risk level (low, moderate, high, very high) for _this person and this activity_, with a short list of specific actions                                                                                                                                                |
+| Best time to go outside           | The cleanest 2-hour daytime window in the next 36 hours, plus the trend over the next 6 hours and the day's peak                                                                                                                                                        |
+| 24-hour forecast ribbon           | One bar per hour, coloured by AQI category, with the best window outlined. Also available as a data table                                                                                                                                                               |
+| Pollutant breakdown               | PM2.5, PM10, NO₂, O₃, SO₂ and CO compared with the WHO 2021 guidelines                                                                                                                                                                                                  |
+| Ask Aerhaven (chat)               | Free-form questions ("Can my kids play outside?", "Should I wear a mask?") answered by Claude, grounded in the live report and the user's profile, streamed as it writes; opens from a round button in the bottom-left corner, out of the way until you need it         |
+| Always works                      | Without an API key, or if the model is unavailable, a rule-based assistant answers from the same data, so users still get an answer                                                                                                                                     |
 
 ## Approach and logic
 
@@ -198,7 +197,7 @@ Then open http://localhost:8080. For development with auto-reload, run `npm run 
 With Docker:
 
 ```bash
-docker build -t inhale . && docker run -p 8080:8080 --env-file .env inhale
+docker build -t aerhaven . && docker run -p 8080:8080 --env-file .env aerhaven
 ```
 
 ### Deploying it
@@ -261,7 +260,7 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
   coordinates rounded to ~1 km so nearby users share entries. Concurrent identical requests share
   one upstream call. HTTP `Cache-Control` lets browsers and CDNs reuse responses.
 - **Lean frontend:** no framework and no bundle. Native ES modules, two self-hosted variable
-  fonts (34 KB and 50 KB), and gzip compression. The illustration and icons are inline SVG, so
+  fonts (34 KB and 50 KB), and gzip compression. The view and icons are inline SVG, so
   the scene costs no image downloads, and its animations only move `transform` and `opacity`.
 - **LLM cost control:** low effort, bounded output, a 10/min chat rate limit, and only the last
   8 turns of history are sent. The chat stream is never buffered, so the first words appear
@@ -279,12 +278,13 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - Category text colours are chosen to pass contrast on the official EPA colours. axe-core passes
   with no violations. Colour contrast of every text style was measured in Chromium in light and
   dark mode, and in all six AQI colours for the big number: everything passes AA (lowest 5.3:1).
-- The illustration has a text alternative that updates with the data, for example "Illustration
-  of Delhi, India: clear night, a thick haze over the skyline, and a person wearing an N95
-  respirator." Decorative icons are hidden from assistive tech.
+- The live view has a text alternative that updates with the data, for example "View of Delhi,
+  India: clear night, heavy smog, only the nearest buildings clear." Decorative icons are hidden
+  from assistive tech.
 - Fully keyboard operable, visible focus rings, 44 px targets, a `/` shortcut to search, and focus
-  moves to the result after a place is chosen.
-- All motion (drifting clouds, rain, particles, the waving person, the counting number) runs only
+  moves to the result after a place is chosen. Search is an ARIA combobox: arrow keys move through
+  suggestions, Enter picks one, Escape closes the list, and the suggestion count is announced.
+- All motion (drifting clouds, rain, particles, the counting number) runs only
   when the visitor hasn't asked for reduced motion. Also respects forced-colours mode. The layout
   works on a 375 px phone with no horizontal scrolling.
 - The page opens in light mode regardless of the system theme; a toggle in the header switches to
@@ -305,8 +305,8 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - Weather comes from Open-Meteo's forecast model for the same point. The weather-on-air notes are
   well-established rules of thumb (stagnant air, wet deposition, fog, humidity, heat), not a
   dispersion model, so they describe likely effects rather than measured ones.
-- The scene is illustrative. It shows the sky, time of day and severity of the air, not the real
-  skyline of the chosen city.
+- The view is a generic skyline, not the real one of the chosen city. It shows the sky, time of
+  day and how far you could see through the air.
 - "Your location" is rounded to about 1 km. There is no reverse geocoding, so it is labelled
   "Your location".
 - Advice is general public-health guidance based on EPA and WHO materials, **not medical advice**.
@@ -320,5 +320,5 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - AQI categories and activity guidance: US EPA AirNow. Guideline values: WHO Global Air Quality Guidelines (2021)
 - Fonts: Atkinson Hyperlegible Next and Unbounded (SIL Open Font License, see
   `public/fonts/OFL-LICENSE.txt` and `public/fonts/UNBOUNDED-OFL-LICENSE.txt`)
-- The city scene, the person and the icon set were drawn for Inhale as hand-written SVG.
+- The city view, the app mark and the icon set were drawn for Aerhaven as hand-written SVG.
 - Licensed under the [MIT License](LICENSE).
