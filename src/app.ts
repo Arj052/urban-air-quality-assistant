@@ -13,7 +13,7 @@ import type { AirQualityProvider } from './services/airQualityProvider.js';
 import type { Assistant } from './services/assistant/types.js';
 import { silentLogger, type Logger } from './utils/logger.js';
 
-export const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 export interface AppOptions {
   provider: AirQualityProvider;

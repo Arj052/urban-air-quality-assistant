@@ -20,7 +20,7 @@ export function clockTime(localIso: string): string {
 }
 
 /** "2026-11-27T07:00" -> "2026-11-27 07:00". */
-export function dateTime(localIso: string): string {
+function dateTime(localIso: string): string {
   return localIso.replace('T', ' ').slice(0, 16);
 }
 

@@ -1,0 +1,449 @@
+/* The skyline scene: sky, smog, particles and weather, plus their motion. */
+
+/* =================================================================
+   The scene: a rendered view, not an illustration. Sky follows hero[data-sky] and
+   hero[data-time]; smog between the skyline layers thickens with body[data-air], so dirty
+   air hides the far towers first, as it does on a real polluted day.
+   ================================================================= */
+
+.hero[data-time='night'] {
+  --sky-top: #050a14;
+  --sky-mid: #0f1c31;
+  --sky-bottom: #2b3348;
+  --cloud: #3a4456;
+  --city-far: #1d2638;
+  --city-mid: #131b28;
+  --city-near: #0b1118;
+  --ground: #070b10;
+  --particle: #d9c3a0;
+}
+
+.hero:is([data-sky='cloudy'], [data-sky='drizzle'], [data-sky='rain']) {
+  --sky-top: #6c7a86;
+  --sky-mid: #9ea8b1;
+  --sky-bottom: #c6ccd1;
+  --cloud: #dfe3e7;
+  --city-far: #a2acb5;
+  --city-mid: #6b7783;
+}
+.hero[data-sky='thunderstorm'] {
+  --sky-top: #2f3843;
+  --sky-mid: #58636e;
+  --sky-bottom: #7c868f;
+  --cloud: #8d969f;
+  --city-far: #6f7983;
+  --city-mid: #49535d;
+}
+.hero[data-sky='fog'] {
+  --sky-top: #aab3b9;
+  --sky-mid: #c9cfd3;
+  --sky-bottom: #dde1e3;
+  --cloud: #eef0f1;
+  --city-far: #cfd4d8;
+  --city-mid: #9aa3aa;
+}
+.hero[data-sky='snow'] {
+  --sky-top: #9bb0c0;
+  --sky-mid: #c5d3dd;
+  --sky-bottom: #e6edf1;
+  --cloud: #f3f6f8;
+  --city-far: #b9c6cf;
+  --city-mid: #7d8d99;
+}
+.hero[data-time='night']:is(
+    [data-sky='cloudy'],
+    [data-sky='drizzle'],
+    [data-sky='rain'],
+    [data-sky='thunderstorm']
+  ) {
+  --sky-top: #0d131b;
+  --sky-mid: #1b2430;
+  --sky-bottom: #303a47;
+  --cloud: #2c3542;
+  --city-far: #222b37;
+}
+.hero[data-time='night']:is([data-sky='fog'], [data-sky='snow']) {
+  --sky-top: #1a222d;
+  --sky-mid: #2c3541;
+  --sky-bottom: #444d58;
+  --cloud: #4a535e;
+  --city-far: #38414c;
+  --city-mid: #222a34;
+}
+
+.scene__sky {
+  fill: url(#scene-sky);
+}
+.scene__sky-top,
+.scene__sky-mid,
+.scene__sky-bottom {
+  transition: stop-color 1s ease;
+}
+.scene__sky-top {
+  stop-color: var(--sky-top);
+}
+.scene__sky-mid {
+  stop-color: var(--sky-mid);
+}
+.scene__sky-bottom {
+  stop-color: var(--sky-bottom);
+}
+
+/* What shows: sun by clear day, moon and stars by clear night, clouds unless it's clear. */
+.scene__sun,
+.scene__moon,
+.scene__stars,
+.scene__clouds,
+.scene__rain,
+.scene__snow,
+.scene__lightning,
+.scene__fog,
+.scene__windows {
+  display: none;
+}
+.hero[data-time='day']:is([data-sky='clear'], [data-sky='partly_cloudy']) .scene__sun,
+.hero[data-time='night']:is([data-sky='clear'], [data-sky='partly_cloudy']) .scene__moon,
+.hero[data-time='night']:is([data-sky='clear'], [data-sky='partly_cloudy']) .scene__stars,
+.hero[data-time='night'] .scene__windows,
+.hero:not([data-sky='clear']) .scene__clouds,
+.hero:is([data-sky='drizzle'], [data-sky='rain'], [data-sky='thunderstorm']) .scene__rain,
+.hero[data-sky='snow'] .scene__snow,
+.hero[data-sky='thunderstorm'] .scene__lightning,
+.hero[data-sky='fog'] .scene__fog {
+  display: inline;
+}
+.hero[data-sky='partly_cloudy'] :is(.cloud--2, .cloud--4),
+.hero[data-sky='fog'] :is(.cloud--1, .cloud--3) {
+  display: none;
+}
+.hero[data-sky='drizzle'] .scene__rain path:nth-child(2n) {
+  display: none;
+}
+
+/* Smog dims the sun before it hides the skyline. */
+.scene__sun {
+  opacity: calc(1 - var(--haze-o) * 0.75);
+  transition: opacity 900ms ease;
+}
+.scene__sun-disc {
+  fill: #fff8e6;
+}
+.scene__moon-disc {
+  fill: #e6e9ef;
+}
+.scene__moon-mare {
+  fill: #c9ced8;
+}
+.scene__stars circle {
+  fill: #f2f5ff;
+}
+
+.cloud {
+  fill: var(--cloud);
+  opacity: 0.92;
+}
+.hero:is([data-sky='rain'], [data-sky='thunderstorm']) .cloud {
+  opacity: 1;
+}
+
+.scene__city {
+  transition: fill 1s ease;
+}
+.scene__city--far {
+  fill: var(--city-far);
+}
+.scene__city--mid {
+  fill: var(--city-mid);
+}
+.scene__city--near {
+  fill: var(--city-near);
+}
+.scene__ground {
+  fill: var(--ground);
+}
+.scene__windows {
+  fill: var(--window-lit);
+  opacity: 0.85;
+}
+
+/* Smog: a warm brown-grey layered between distances, densest near the horizon. With clean air
+   it's invisible; each step up the AQI scale thickens it, the far layer most. */
+.scene__smog-top {
+  stop-color: var(--haze, transparent);
+  stop-opacity: 0;
+}
+.scene__smog-mid {
+  stop-color: var(--haze, transparent);
+  stop-opacity: 0.4;
+}
+.scene__smog-bottom {
+  stop-color: var(--haze, transparent);
+  stop-opacity: 1;
+}
+.scene__smog {
+  pointer-events: none;
+  transition: opacity 900ms ease;
+}
+.scene__smog--far {
+  opacity: min(1, calc(var(--haze-o) * 1.35));
+}
+.scene__smog--mid {
+  opacity: min(1, calc(var(--haze-o) * 0.95));
+}
+.scene__smog--near {
+  opacity: calc(var(--haze-o) * 0.55);
+}
+
+.scene__fog ellipse {
+  fill: var(--cloud);
+  opacity: 0.85;
+}
+.scene__rain path {
+  fill: none;
+  stroke: var(--rain);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.scene__snow circle {
+  fill: #ffffff;
+  opacity: 0.9;
+}
+.scene__lightning {
+  fill: #eef3ff;
+  opacity: 0;
+}
+
+/* Fine particles: more of them, the dirtier the air. */
+.scene__particles circle {
+  display: none;
+  fill: var(--particle);
+  opacity: 0.55;
+}
+body[data-air='moderate'] .scene__particles circle:nth-child(-n + 12),
+body[data-air='unhealthy_sensitive'] .scene__particles circle:nth-child(-n + 22),
+body[data-air='unhealthy'] .scene__particles circle:nth-child(-n + 36),
+body[data-air='very_unhealthy'] .scene__particles circle:nth-child(-n + 52),
+body[data-air='hazardous'] .scene__particles circle {
+  display: inline;
+}
+
+/* ---------- Motion: only when the visitor hasn't asked for less ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .hero__ghost {
+    animation: ghostDrift 24s ease-in-out infinite alternate;
+  }
+
+  /* Clouds drift with the wind: slow on a calm day, faster when it's breezy or strong. */
+  .cloud {
+    animation: drift 70s ease-in-out infinite alternate;
+  }
+  .cloud--2 {
+    animation-duration: 90s;
+    animation-direction: alternate-reverse;
+  }
+  .cloud--3 {
+    animation-duration: 80s;
+  }
+  .cloud--4 {
+    animation-duration: 100s;
+    animation-direction: alternate-reverse;
+  }
+  .hero[data-wind='breezy'] .cloud {
+    animation-duration: 36s;
+  }
+  .hero[data-wind='strong'] .cloud {
+    animation-duration: 18s;
+  }
+
+  .scene__stars circle:nth-child(4n) {
+    animation: twinkle 5s ease-in-out infinite;
+  }
+  .scene__stars circle:nth-child(7n) {
+    animation: twinkle 7s ease-in-out infinite -2s;
+  }
+
+  .scene__particles circle {
+    animation: float 14s ease-in-out infinite;
+  }
+  .scene__particles circle:nth-child(3n) {
+    animation-duration: 19s;
+    animation-delay: -6s;
+  }
+  .scene__particles circle:nth-child(3n + 1) {
+    animation-duration: 11s;
+    animation-delay: -3s;
+  }
+
+  .scene__rain path {
+    animation: rain 0.8s linear infinite;
+  }
+  .scene__rain path:nth-child(2n) {
+    animation-delay: -0.3s;
+  }
+  .scene__rain path:nth-child(3n) {
+    animation-delay: -0.55s;
+  }
+
+  .scene__snow circle {
+    animation: snow 10s linear infinite;
+  }
+  .scene__snow circle:nth-child(2n) {
+    animation-delay: -3.5s;
+    animation-duration: 13s;
+  }
+  .scene__snow circle:nth-child(3n) {
+    animation-delay: -7s;
+  }
+
+  .scene__lightning {
+    animation: flash 7s steps(1) infinite;
+  }
+
+  .scene__fog ellipse {
+    animation: fog 24s ease-in-out infinite alternate;
+  }
+  .scene__fog ellipse:nth-child(2) {
+    animation-duration: 30s;
+    animation-direction: alternate-reverse;
+  }
+
+  .hero__live {
+    animation: pulse 2s ease-out infinite;
+  }
+
+  .assistant:not([hidden]) {
+    animation: rise 180ms ease-out;
+  }
+
+  .loader {
+    animation: spin 0.8s linear infinite;
+  }
+
+  .message[aria-busy='true'] .message__body::after {
+    animation: blink 1s steps(2) infinite;
+  }
+
+  /* The one orchestrated moment: forecast bars grow in when a report arrives. */
+  .ribbon__bar {
+    animation: grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ghostDrift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(1.2%);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-26px);
+  }
+  to {
+    transform: translateX(26px);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(14px, -12px);
+  }
+}
+
+@keyframes rain {
+  from {
+    transform: translate(0, -60px);
+  }
+  to {
+    transform: translate(-32px, 470px);
+  }
+}
+
+@keyframes snow {
+  0% {
+    transform: translate(0, -30px);
+  }
+  50% {
+    transform: translate(16px, 230px);
+  }
+  100% {
+    transform: translate(-8px, 500px);
+  }
+}
+
+@keyframes flash {
+  0%,
+  88%,
+  91%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  89%,
+  92% {
+    opacity: 1;
+  }
+}
+
+@keyframes fog {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-80px);
+  }
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cat-glow) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0.6rem transparent;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}

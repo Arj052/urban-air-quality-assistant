@@ -35,7 +35,7 @@ beforeEach(() => {
   loadPage();
 });
 
-describe('Chat', () => {
+describe('Chat: answering', () => {
   it('streams an answer, renders it and keeps history', async () => {
     const { chat, stream } = setup({
       events: [
@@ -105,7 +105,9 @@ describe('Chat', () => {
     await rateLimited.chat.ask('Hi');
     expect(byId(document, 'chat-status').textContent).toBe('Slow down.');
   });
+});
 
+describe('Chat: input and history', () => {
   it('validates the question and the selected place', async () => {
     const { chat, stream } = setup({ context: null });
     await chat.ask('   ');

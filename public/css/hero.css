@@ -1,0 +1,498 @@
+/* Page layout and the hero: the live reading, the AQI scale, the scene window and weather strip. */
+
+/* ---------- Page layout ---------- */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+
+.page:focus {
+  outline: none;
+}
+
+main [id] {
+  scroll-margin-top: var(--space-4);
+}
+
+@media (min-width: 52rem) {
+  main [id] {
+    scroll-margin-top: 7.5rem;
+  }
+}
+
+/* ---------- Hero: a dark frame around a window onto the city ---------- */
+.hero {
+  /* The panel's colour: the frame, tinted by the current AQI category (deeper shades of the
+     EPA colours, so light text keeps its contrast). Fades when the category changes. */
+  --hero-bg: color-mix(in srgb, var(--hero-tint) 45%, var(--frame));
+
+  /* Scene colours, defaults for a clear day. Further layers sit closer to the sky colour,
+     the way distance washes out a real skyline. */
+  --sky-top: #3f7fc0;
+  --sky-mid: #8dbbe0;
+  --sky-bottom: #d6e4ec;
+  --cloud: #f7f9fb;
+  --city-far: #9fb3c3;
+  --city-mid: #64788a;
+  --city-near: #2e3b47;
+  --ground: #222b33;
+  --window-lit: #f3c36b;
+  --particle: #6b5a4a;
+  --rain: #dbe7f0;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+  border-radius: var(--radius-l);
+  background: var(--hero-bg);
+  color: var(--frame-ink);
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+:root[data-theme='dark'] .hero {
+  border: 1px solid var(--frame-rule);
+}
+
+/* Depth on top of the tint: a little shade behind the text, more colour towards the corner. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      60rem 30rem at 88% 110%,
+      color-mix(in srgb, var(--hero-tint) 35%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(160deg, rgb(0 0 0 / 0.18), transparent 55%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+body:not([data-air='none']) .hero::before {
+  opacity: 1;
+}
+
+@media (min-width: 60rem) {
+  .hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-areas:
+      'info window'
+      'weather weather';
+  }
+
+  .hero__info {
+    grid-area: info;
+  }
+
+  .hero__window {
+    grid-area: window;
+  }
+
+  .hero__weather {
+    grid-area: weather;
+  }
+}
+
+.hero__info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+}
+
+/* A giant, near-silent repeat of the category name behind the reading: a poster, not a stat card. */
+.hero__ghost {
+  position: absolute;
+  left: -0.05em;
+  top: -0.4rem;
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(4rem, 17vw, 10.5rem);
+  font-weight: 700;
+  line-height: 0.76;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--cat-glow);
+  opacity: 0.13;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero__reading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.hero__reading .scale {
+  align-self: stretch;
+}
+
+.hero__headline {
+  max-width: 11ch;
+  font-family: var(--display);
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+}
+
+.hero__lead {
+  max-width: 44ch;
+  margin: var(--space-3) 0 var(--space-5);
+  color: var(--frame-muted);
+}
+
+.quick-picks__label {
+  font-weight: 700;
+  margin-bottom: var(--space-2);
+}
+
+.quick-picks,
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero .chip {
+  border-color: var(--frame-rule);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--frame-ink);
+}
+
+.hero .chip:hover {
+  border-color: var(--frame-focus);
+}
+
+.hero__place {
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hero__place:focus {
+  outline: none;
+}
+
+.hero__place:focus-visible {
+  outline: 3px solid var(--frame-focus);
+}
+
+.hero__observed {
+  color: var(--frame-muted);
+  font-size: var(--step--1);
+}
+
+.hero__figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.hero__aqi {
+  font-family: var(--display);
+  font-size: clamp(5.5rem, 16vw, 10rem);
+  font-weight: 780;
+  font-stretch: 75%;
+  line-height: 0.82;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--cat-glow);
+  transition: color 700ms ease;
+}
+
+.hero__unit {
+  color: var(--frame-muted);
+  font-weight: 700;
+}
+
+.hero__category {
+  align-self: flex-start;
+  padding: 0.3rem 0.95rem;
+  border-radius: var(--pill);
+  background: var(--cat);
+  color: var(--cat-ink);
+  font-family: var(--display);
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.hero__summary {
+  max-width: 46ch;
+}
+
+.hero__dominant {
+  max-width: 46ch;
+  color: var(--frame-muted);
+}
+
+.hero__levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-3) 0 0;
+}
+
+.hero__levels div {
+  display: grid;
+}
+
+.hero__levels dt {
+  color: var(--frame-muted);
+  font-size: var(--step--1);
+}
+
+.hero__levels dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--step-2);
+  font-weight: 700;
+}
+
+.hero__levels dd span {
+  margin-left: 0.25em;
+  font-family: var(--font);
+  font-size: var(--step--1);
+  font-weight: 400;
+  color: var(--frame-muted);
+}
+
+.hero__loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.loader {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+.hero__error {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-4);
+  color: #ffb4ab;
+  font-weight: 700;
+}
+
+.hero__error p {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The colour scale with a marker at the current AQI. */
+.scale {
+  position: relative;
+  max-width: 26rem;
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.scale__track {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  height: 0.55rem;
+}
+
+.scale__track span {
+  border-radius: var(--pill);
+  background: var(--bar);
+}
+
+.scale__marker {
+  position: absolute;
+  top: 0.275rem;
+  left: calc(var(--pos, 0) * 1%);
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 3px solid var(--hero-bg);
+  border-radius: 50%;
+  background: var(--frame-ink);
+  box-shadow: 0 0 0 2px var(--frame-ink);
+  transform: translate(-50%, -50%);
+  transition: left 1.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.scale__ticks {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--frame-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The window onto the scene, with a notched "live" tab in its corner. */
+.hero__window {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: calc(var(--radius-l) - 0.6rem);
+  overflow: hidden;
+  background: var(--sky-bottom);
+}
+
+@media (min-width: 60rem) {
+  .hero__window {
+    aspect-ratio: auto;
+    min-height: 28rem;
+  }
+}
+
+.scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  forced-color-adjust: none;
+}
+
+.hero__stamp {
+  --notch: 1.1rem;
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.5rem 0.9rem 0.6rem 1rem;
+  border-bottom-left-radius: var(--notch);
+  background: var(--hero-bg);
+  color: var(--frame-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.hero__stamp::before,
+.hero__stamp::after {
+  content: '';
+  position: absolute;
+  width: var(--notch);
+  height: var(--notch);
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--notch) - 0.5px),
+    var(--hero-bg) var(--notch)
+  );
+}
+
+.hero__stamp::before {
+  top: 0;
+  left: calc(var(--notch) * -1);
+}
+
+.hero__stamp::after {
+  top: 100%;
+  right: 0;
+}
+
+.hero__live {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--cat-glow);
+}
+
+/* Weather strip along the bottom of the frame. */
+.hero__weather {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--frame-rule);
+  border-radius: calc(var(--radius-l) - 0.6rem);
+  background: rgb(0 0 0 / 0.22);
+}
+
+.wx__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.wx__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  fill: none;
+  stroke: var(--frame-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wx__temp {
+  font-family: var(--display);
+  font-size: 2.4rem;
+  font-weight: 760;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx__condition {
+  color: var(--frame-muted);
+  font-weight: 700;
+}
+
+.wx__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+.wx__stats div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.wx__stats dt {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--frame-muted);
+  font-size: var(--step--1);
+}
+
+.wx__stats dd {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx__arrow {
+  transform: rotate(var(--deg, 0deg));
+  transition: transform 900ms ease;
+}

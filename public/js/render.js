@@ -215,7 +215,7 @@ export function setResultAqi(option, preview) {
  * @param {Report} report
  * @param {string} placeName
  */
-export function renderReading(doc, report, placeName) {
+function renderReading(doc, report, placeName) {
   doc.body.dataset.air = report.category.id;
   byId(doc, 'empty-state').hidden = true;
   byId(doc, 'reading-content').hidden = false;
@@ -288,7 +288,7 @@ function sceneState(report) {
  * @param {Report} report
  * @param {string} placeName
  */
-export function renderScene(doc, report, placeName) {
+function renderScene(doc, report, placeName) {
   const { sky, time, wind, label } = sceneState(report);
   Object.assign(byId(doc, 'reading').dataset, { sky, time, wind });
   byId(doc, 'scene').setAttribute(
@@ -304,7 +304,7 @@ export function renderScene(doc, report, placeName) {
  * @param {Document} doc
  * @param {Weather | null} weather
  */
-export function renderWeather(doc, weather) {
+function renderWeather(doc, weather) {
   byId(doc, 'weather').hidden = weather === null;
   byId(doc, 'weather-insights').hidden = weather === null;
   if (!weather) return;
@@ -332,7 +332,7 @@ export function renderWeather(doc, weather) {
  * @param {Document} doc
  * @param {Report['advice']} advice
  */
-export function renderAdvice(doc, advice) {
+function renderAdvice(doc, advice) {
   byId(doc, 'advice').hidden = false;
   const badge = byId(doc, 'risk-badge');
   badge.dataset.risk = advice.riskLevel;
@@ -349,7 +349,7 @@ export function renderAdvice(doc, advice) {
  * @param {Document} doc
  * @param {Report} report
  */
-export function renderForecast(doc, report) {
+function renderForecast(doc, report) {
   const { points, bestWindow, trend } = report.forecast;
   byId(doc, 'forecast').hidden = points.length === 0;
   byId(doc, 'best-window').textContent = describeBestWindow(bestWindow, report.observedAt);
@@ -403,7 +403,7 @@ export function renderForecast(doc, report) {
  * @param {Document} doc
  * @param {PollutantSummary[]} pollutants
  */
-export function renderPollutants(doc, pollutants) {
+function renderPollutants(doc, pollutants) {
   byId(doc, 'pollutants').hidden = false;
   byId(doc, 'pollutant-rows').replaceChildren(
     ...pollutants.map((p) => {

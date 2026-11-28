@@ -158,8 +158,8 @@ src/
   middleware/    Security headers, rate limits, request logging, error handling
   app.ts         App factory (dependency injection, so tests need no network)
   server.ts      Entry point: config, wiring, graceful shutdown
-public/          index.html (with the inline SVG scene and doodle icons), CSS, ES-module JS
-                 (type-checked with // @ts-check), self-hosted fonts
+public/          index.html (with the inline SVG scene and icons), css/ (one file per part of the
+                 page), ES-module JS (type-checked with // @ts-check), self-hosted fonts
 tests/           unit/ (domain and services), integration/ (HTTP API and security), client/ (jsdom and axe)
 ```
 
@@ -231,7 +231,7 @@ npm run check
 
 That one command runs lint, formatting, type checks, and tests with coverage thresholds.
 
-- **320 tests in 26 files**, run in CI on every push.
+- **347 tests in 28 files**, run in CI on every push.
 - **Unit tests:** AQI boundaries and EPA formula, risk matrix, recommendations, best window
   (daytime limits, gaps, ties), trend and peak, cache (TTL, LRU, coalescing), Open-Meteo mapping
   and validation, weather codes, UV bands, compass points and every weather-on-air rule, weather
@@ -243,9 +243,23 @@ That one command runs lint, formatting, type checks, and tests with coverage thr
 - **Client tests** (jsdom): formatting, API client and NDJSON parser, DOM rendering of a full
   report, the scene's sky, time of day and text alternative, the AQI scale position, the weather
   strip with missing values, shareable links (including rejecting bad coordinates), chat flow
-  (streaming, reset, errors, keyboard shortcuts, history trimming), storage failures, and an
+  (streaming, reset, errors, keyboard shortcuts, history trimming), the search combobox, storage
+  failures and bad saved data, and an
   **axe-core audit** of the page before and after a report renders.
-- **Coverage:** 99.1% statements, 94.7% branches, 99.5% functions. CI fails below 90/85/90.
+- **Coverage:** 98.8% statements, 94.3% branches, 99.3% functions, 99.7% lines. CI fails below
+  90/85/90.
+
+### Code quality
+
+- **TypeScript in strict mode** on the server; the browser code is plain ES modules type-checked
+  with `// @ts-check` and JSDoc, so there is no build step for the client.
+- **Limits enforced by ESLint**, not just followed: app code fails the build above cyclomatic
+  complexity 10, nesting depth 3, 4 parameters or 50-line functions.
+- **Small, pure domain modules** with no framework imports; rules such as health advice and
+  weather notes are data tables, not long if-chains.
+- **Dependency injection** throughout (data provider, assistant, logger, clock, fetch), so every
+  part is tested without the network.
+- **Prettier and EditorConfig** for one consistent style; CI runs the same `npm run check`.
 
 ### Security
 

@@ -66,7 +66,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
 });
 
-describe('search combobox', () => {
+describe('search combobox: suggestions', () => {
   it('suggests places as you type, each with its own live AQI', async () => {
     const { input, panel, list, options, type } = setup();
     await type('del');
@@ -89,7 +89,9 @@ describe('search combobox', () => {
     await type('d');
     expect(panel.hidden).toBe(true);
   });
+});
 
+describe('search combobox: keyboard and choosing a place', () => {
   it('moves through suggestions with the arrow keys and wraps around', async () => {
     const { input, list, type, press } = setup();
     await type('delhi');
@@ -156,7 +158,9 @@ describe('search combobox', () => {
     input.dispatchEvent(new Event('blur'));
     expect(panel.hidden).toBe(true);
   });
+});
 
+describe('search combobox: empty results, errors and caching', () => {
   it('says so when nothing matches', async () => {
     const { list, panel, options, type, box } = setup({ search: vi.fn(async () => []) });
     await type('zzqq');

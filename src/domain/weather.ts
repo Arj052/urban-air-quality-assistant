@@ -1,18 +1,8 @@
 import type { PollutantId, WeatherReading } from './types.js';
 
 /** Sky conditions the UI can draw, grouped from WMO weather codes. */
-export const SKY_CONDITIONS = [
-  'clear',
-  'partly_cloudy',
-  'cloudy',
-  'fog',
-  'drizzle',
-  'rain',
-  'snow',
-  'thunderstorm',
-] as const;
-
-export type SkyCondition = (typeof SKY_CONDITIONS)[number];
+export type SkyCondition =
+  'clear' | 'partly_cloudy' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'thunderstorm';
 
 const CONDITION_LABELS: Record<SkyCondition, { day: string; night: string }> = {
   clear: { day: 'Clear sky', night: 'Clear night' },
@@ -66,7 +56,7 @@ export function uvLevel(index: number): UvLevel {
   return 'extreme';
 }
 
-export const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 export type CompassPoint = (typeof COMPASS_POINTS)[number];
 
 /** Eight-point compass direction for a bearing in degrees. */

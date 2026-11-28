@@ -31,13 +31,13 @@ const alternates = (turns: readonly { role: 'user' | 'assistant' }[]): boolean =
 const numberFromQuery = (min: number, max: number) =>
   z.string().trim().min(1).transform(Number).pipe(z.number().min(min).max(max));
 
-export const latitude = z.number().min(-90).max(90);
-export const longitude = z.number().min(-180).max(180);
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
 
 const conditionsList = z.array(z.enum(HEALTH_CONDITIONS)).max(HEALTH_CONDITIONS.length);
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
-export const profileSchema = z.object({
+const profileSchema = z.object({
   conditions: conditionsList.default([]).transform(unique),
   ageGroup: z.enum(AGE_GROUPS).default('adult'),
   activity: z.enum(ACTIVITIES).default('walking'),
@@ -89,5 +89,3 @@ export const chatBodySchema = z
     profile: profileSchema.default({ conditions: [], ageGroup: 'adult', activity: 'walking' }),
   })
   .strict();
-
-export type ChatBody = z.infer<typeof chatBodySchema>;

@@ -4,7 +4,9 @@
  * cookies), so every access is guarded and the app works without it.
  */
 
-const KEY = 'airwise:v1';
+const KEY = 'aerhaven:v1';
+/** Where settings lived before the app was renamed; read once so nobody loses them. */
+const LEGACY_KEY = 'airwise:v1';
 
 /**
  * @typedef {{ name: string, latitude: number, longitude: number }} SavedPlace
@@ -18,7 +20,7 @@ const KEY = 'airwise:v1';
  */
 export function loadState(storage = globalThis.localStorage) {
   try {
-    const raw = storage?.getItem(KEY);
+    const raw = storage?.getItem(KEY) ?? storage?.getItem(LEGACY_KEY);
     if (!raw) return {};
     return sanitize(JSON.parse(raw));
   } catch {

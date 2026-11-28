@@ -16,12 +16,6 @@ export interface UserProfile {
   activity: Activity;
 }
 
-export const DEFAULT_PROFILE: UserProfile = Object.freeze({
-  conditions: [],
-  ageGroup: 'adult',
-  activity: 'walking',
-});
-
 type Exertion = 'light' | 'moderate' | 'vigorous';
 
 interface ActivityInfo {
@@ -39,7 +33,7 @@ export const ACTIVITY_INFO: Readonly<Record<Activity, ActivityInfo>> = Object.fr
   outdoor_work: { label: 'outdoor work', exertion: 'moderate', prolonged: true },
 });
 
-export const RISK_LEVELS = ['low', 'moderate', 'high', 'very_high'] as const;
+const RISK_LEVELS = ['low', 'moderate', 'high', 'very_high'] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
 export const RISK_LABELS: Readonly<Record<RiskLevel, string>> = Object.freeze({

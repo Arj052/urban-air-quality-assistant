@@ -20,16 +20,16 @@ describe('storage', () => {
   it('returns empty state for missing or corrupt data', () => {
     const storage = memoryStorage();
     expect(loadState(storage)).toEqual({});
-    storage.setItem('airwise:v1', '{not json');
+    storage.setItem('aerhaven:v1', '{not json');
     expect(loadState(storage)).toEqual({});
-    storage.setItem('airwise:v1', '42');
+    storage.setItem('aerhaven:v1', '42');
     expect(loadState(storage)).toEqual({});
   });
 
   it('drops saved fields with the wrong shape instead of breaking the page', () => {
     const storage = memoryStorage();
     storage.setItem(
-      'airwise:v1',
+      'aerhaven:v1',
       JSON.stringify({
         place: { name: 'Nowhere', latitude: '28', longitude: 77 },
         profile: { conditions: 'asthma', ageGroup: 'adult', activity: 'walking' },
@@ -42,10 +42,16 @@ describe('storage', () => {
       profile: { conditions: ['respiratory'], ageGroup: 'child', activity: 'running' },
       theme: 'dark',
     };
-    storage.setItem('airwise:v1', JSON.stringify({ ...good, extra: '<script>' }));
+    storage.setItem('aerhaven:v1', JSON.stringify({ ...good, extra: '<script>' }));
     expect(loadState(storage)).toEqual(good);
-    storage.setItem('airwise:v1', '[]');
+    storage.setItem('aerhaven:v1', '[]');
     expect(loadState(storage)).toEqual({});
+  });
+
+  it('still reads settings saved under the old app name', () => {
+    const storage = memoryStorage();
+    storage.setItem('airwise:v1', JSON.stringify({ theme: 'dark' }));
+    expect(loadState(storage)).toEqual({ theme: 'dark' });
   });
 
   it('survives storage that throws', () => {

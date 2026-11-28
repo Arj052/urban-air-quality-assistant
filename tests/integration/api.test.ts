@@ -273,7 +273,7 @@ describe('unknown routes and static files', () => {
   });
 
   it('caches static assets in production', async () => {
-    const res = await request(testApp({ isProduction: true })).get('/css/styles.css');
+    const res = await request(testApp({ isProduction: true })).get('/css/base.css');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=3600');
   });

@@ -1,0 +1,218 @@
+/* The chat launcher and panel in the bottom-left corner, and the site footer. */
+
+/* ---------- The assistant: a launcher in the bottom-left corner, a chat panel above it ---------- */
+.assistant-launcher {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  height: 3.5rem;
+  min-width: 3.5rem;
+  padding: 0 1.03rem;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.5);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.assistant-launcher .icon {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+/* The label is always there for screen readers; sighted users see it slide out on hover. */
+.assistant-launcher__label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width 260ms ease,
+    margin 260ms ease,
+    opacity 200ms ease;
+}
+
+.assistant-launcher:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+  transform: translateY(-2px);
+}
+
+.assistant-launcher:is(:hover, :focus-visible) .assistant-launcher__label {
+  max-width: 10rem;
+  margin-left: 0.55rem;
+  opacity: 1;
+}
+
+.assistant-launcher:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.assistant {
+  position: fixed;
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.25rem);
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: min(40rem, calc(100dvh - 6.5rem));
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: 0 28px 60px -22px rgb(0 0 0 / 0.5);
+  transform-origin: bottom left;
+}
+
+.assistant__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.assistant__head .panel__title {
+  flex: 1 1 auto;
+}
+
+/* Once a conversation starts, the intro and starter questions step aside for it. */
+.assistant:has(.chat-log:not(:empty)) :is(.panel__hint, .suggestions) {
+  display: none;
+}
+
+.assistant .chat-log:not(:empty) {
+  min-height: 9rem;
+}
+
+.assistant__close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.assistant__close:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.chat-log {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: var(--space-4);
+}
+
+.chat-log:empty {
+  display: none;
+}
+
+.message {
+  max-width: 100%;
+}
+
+.message--user {
+  justify-self: end;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-m) var(--radius-m) 0.3rem var(--radius-m);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.message--assistant {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: 0.3rem var(--radius-m) var(--radius-m) var(--radius-m);
+  background: var(--field);
+}
+
+.message__body p + p,
+.message__body ul,
+.message__body p + ul {
+  margin-top: var(--space-2);
+}
+
+.message__body ul {
+  padding-left: 1.25rem;
+  margin-bottom: 0;
+}
+
+.message__source {
+  margin-top: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.message[aria-busy='true'] .message__body::after {
+  content: '▍';
+  margin-left: 0.1em;
+}
+
+.suggestions {
+  margin-bottom: var(--space-4);
+}
+
+.chat-form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.chat-form label {
+  font-weight: 700;
+}
+
+.chat-form textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  border-radius: var(--radius-s);
+}
+
+.chat-form__hint {
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.chat-form .button {
+  justify-self: start;
+}
+
+.assistant__disclaimer {
+  margin-top: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--max);
+  margin: 0 auto;
+  /* Extra room at the bottom so the chat launcher never covers the last line. */
+  padding: var(--space-5) var(--space-4) 6rem;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.site-footer p {
+  max-width: var(--measure);
+}
