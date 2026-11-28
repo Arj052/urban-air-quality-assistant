@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import { buildReport } from '../domain/report.js';
 import type { AirQualityProvider } from '../services/airQualityProvider.js';
 import { streamAnswerWithFallback } from '../services/assistant/answer.js';
@@ -18,7 +18,7 @@ export interface ApiDependencies {
 const DATA_CACHE_CONTROL = 'public, max-age=300';
 
 export function createApiRouter(deps: ApiDependencies): Router {
-  const { provider, assistant, fallbackAssistant, chatLimiter, logger } = deps;
+  const { provider, assistant, chatLimiter } = deps;
   const router = Router();
 
   router.get('/health', (_req, res) => {
@@ -37,7 +37,31 @@ export function createApiRouter(deps: ApiDependencies): Router {
     res.set('Cache-Control', DATA_CACHE_CONTROL).json(buildReport(snapshot, profile));
   });
 
-  router.post('/chat', chatLimiter, async (req, res) => {
+  router.post('/chat', chatLimiter, createChatHandler(deps));
+
+  return router;
+}
+
+const ASSISTANT_UNAVAILABLE = 'The assistant is unavailable right now. Please try again.';
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'unknown';
+}
+
+/** Starts an NDJSON stream and returns a function that writes one event per line. */
+function openEventStream(res: Response): (event: object) => void {
+  res.status(200).set({
+    'Content-Type': 'application/x-ndjson; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Accel-Buffering': 'no',
+  });
+  return (event) => res.write(`${JSON.stringify(event)}\n`);
+}
+
+/** POST /chat: answers a question about one place, streamed as NDJSON events. */
+function createChatHandler(deps: ApiDependencies): RequestHandler {
+  const { provider, assistant, fallbackAssistant, logger } = deps;
+  return async (req, res) => {
     const body = chatBodySchema.parse(req.body);
     // Fetch the data server-side rather than trusting numbers sent by the client.
     const snapshot = await provider.getAirQuality(body.location.latitude, body.location.longitude);
@@ -47,13 +71,7 @@ export function createApiRouter(deps: ApiDependencies): Router {
     res.on('close', () => {
       if (!res.writableEnded) controller.abort();
     });
-    res.status(200).set({
-      'Content-Type': 'application/x-ndjson; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Accel-Buffering': 'no',
-    });
-
-    const write = (event: object) => res.write(`${JSON.stringify(event)}\n`);
+    const write = openEventStream(res);
     try {
       const events = streamAnswerWithFallback(
         assistant,
@@ -66,28 +84,18 @@ export function createApiRouter(deps: ApiDependencies): Router {
         },
         {
           signal: controller.signal,
-          onFallback: (error) =>
-            logger.warn('assistant fallback', {
-              error: error instanceof Error ? error.name : 'unknown',
-            }),
+          onFallback: (error) => logger.warn('assistant fallback', { error: errorName(error) }),
         },
       );
       for await (const event of events) write(event);
       write({ type: 'done' });
     } catch (error) {
       if (!controller.signal.aborted) {
-        logger.error('assistant failed', {
-          error: error instanceof Error ? error.name : 'unknown',
-        });
-        write({
-          type: 'error',
-          message: 'The assistant is unavailable right now. Please try again.',
-        });
+        logger.error('assistant failed', { error: errorName(error) });
+        write({ type: 'error', message: ASSISTANT_UNAVAILABLE });
       }
     } finally {
       res.end();
     }
-  });
-
-  return router;
+  };
 }

@@ -25,19 +25,25 @@ const CONDITION_LABELS: Record<SkyCondition, { day: string; night: string }> = {
   thunderstorm: { day: 'Thunderstorm', night: 'Thunderstorm' },
 };
 
+/** Inclusive WMO code ranges and the sky each one is drawn as. */
+const WMO_CODE_RANGES: ReadonlyArray<readonly [number, number, SkyCondition]> = [
+  [0, 0, 'clear'],
+  [1, 2, 'partly_cloudy'],
+  [45, 48, 'fog'],
+  [51, 57, 'drizzle'],
+  [61, 67, 'rain'],
+  [80, 82, 'rain'],
+  [71, 77, 'snow'],
+  [85, 86, 'snow'],
+  [95, 99, 'thunderstorm'],
+];
+
 /**
  * Groups a WMO weather interpretation code (as used by Open-Meteo) into a sky condition.
  * Unknown codes are treated as overcast, the most neutral picture.
  */
 export function classifyWeatherCode(code: number): SkyCondition {
-  if (code === 0) return 'clear';
-  if (code === 1 || code === 2) return 'partly_cloudy';
-  if (code === 45 || code === 48) return 'fog';
-  if (code >= 51 && code <= 57) return 'drizzle';
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
-  if (code >= 95 && code <= 99) return 'thunderstorm';
-  return 'cloudy';
+  return WMO_CODE_RANGES.find(([min, max]) => code >= min && code <= max)?.[2] ?? 'cloudy';
 }
 
 export type UvLevel = 'low' | 'moderate' | 'high' | 'very_high' | 'extreme';
@@ -77,53 +83,82 @@ function hasValue(value: number | null): value is number {
   return value !== null && Number.isFinite(value);
 }
 
+/** What every weather-on-air rule gets to look at. */
+interface InsightContext {
+  weather: WeatherReading;
+  aqi: number;
+  condition: SkyCondition | null;
+  polluted: boolean;
+  particles: boolean;
+}
+
+/** True when `value` is present and at least `threshold`. */
+function atLeast(value: number | null, threshold: number): boolean {
+  return hasValue(value) && value >= threshold;
+}
+
+const WET: ReadonlySet<SkyCondition | null> = new Set(['rain', 'drizzle', 'thunderstorm']);
+const HIGH_UV: ReadonlySet<UvLevel> = new Set(['high', 'very_high', 'extreme']);
+
 /**
- * Plain-language notes on how the current weather is shaping the air, most important first.
- * Rules: calm air and fog let pollution build up near the ground; wind disperses it; rain
+ * How the weather shapes the air, most important first. Each rule pairs a condition with the
+ * note to show: calm air and fog let pollution build up near the ground; wind disperses it; rain
  * washes particles out; humidity thickens particle haze; heat adds strain on a polluted day.
  */
+const INSIGHT_RULES: ReadonlyArray<{
+  applies: (context: InsightContext) => boolean;
+  note: string | ((context: InsightContext) => string);
+}> = [
+  {
+    applies: ({ condition, polluted }) => condition === 'fog' && polluted,
+    note: 'Fog is holding pollution close to the ground, so the air may feel heavier than usual.',
+  },
+  {
+    applies: ({ weather, polluted }) =>
+      polluted && hasValue(weather.windSpeed) && weather.windSpeed < CALM_WIND_KMH,
+    note: 'The wind is almost still, so pollution is likely to build up rather than blow away.',
+  },
+  {
+    applies: ({ weather, aqi }) => aqi > 50 && atLeast(weather.windSpeed, BREEZY_WIND_KMH),
+    note: 'A steady breeze is helping to spread pollution out.',
+  },
+  {
+    applies: ({ condition, aqi }) => aqi > 50 && WET.has(condition),
+    note: 'Rain is washing some particles out of the air, though the effect fades once it stops.',
+  },
+  {
+    applies: ({ weather, particles, polluted }) =>
+      particles && polluted && atLeast(weather.humidity, 80),
+    note: 'High humidity can make fine-particle haze thicker.',
+  },
+  {
+    applies: ({ weather, polluted }) => polluted && atLeast(weather.temperature, 35),
+    note: 'Heat and polluted air together put extra strain on the heart and lungs.',
+  },
+  {
+    applies: ({ weather }) =>
+      weather.isDay && hasValue(weather.uvIndex) && HIGH_UV.has(uvLevel(weather.uvIndex)),
+    note: ({ weather }) =>
+      `UV is ${UV_LABELS[uvLevel(weather.uvIndex ?? 0)].toLowerCase()}: cover up and use sunscreen outdoors.`,
+  },
+];
+
+/** Plain-language notes on how the current weather is shaping the air, at most three. */
 export function weatherInsights(
   weather: WeatherReading,
   aqi: number,
   dominant: PollutantId | null,
 ): string[] {
-  const notes: string[] = [];
-  const condition = hasValue(weather.weatherCode) ? classifyWeatherCode(weather.weatherCode) : null;
-  const polluted = aqi > 100;
-  const particles = dominant === 'pm2_5' || dominant === 'pm10';
-
-  if (condition === 'fog' && polluted) {
-    notes.push(
-      'Fog is holding pollution close to the ground, so the air may feel heavier than usual.',
-    );
-  }
-  if (hasValue(weather.windSpeed) && weather.windSpeed < CALM_WIND_KMH && polluted) {
-    notes.push(
-      'The wind is almost still, so pollution is likely to build up rather than blow away.',
-    );
-  }
-  if (hasValue(weather.windSpeed) && weather.windSpeed >= BREEZY_WIND_KMH && aqi > 50) {
-    notes.push('A steady breeze is helping to spread pollution out.');
-  }
-  if (
-    (condition === 'rain' || condition === 'drizzle' || condition === 'thunderstorm') &&
-    aqi > 50
-  ) {
-    notes.push(
-      'Rain is washing some particles out of the air, though the effect fades once it stops.',
-    );
-  }
-  if (hasValue(weather.humidity) && weather.humidity >= 80 && particles && polluted) {
-    notes.push('High humidity can make fine-particle haze thicker.');
-  }
-  if (hasValue(weather.temperature) && weather.temperature >= 35 && polluted) {
-    notes.push('Heat and polluted air together put extra strain on the heart and lungs.');
-  }
-  const uv = hasValue(weather.uvIndex) ? uvLevel(weather.uvIndex) : null;
-  if (weather.isDay && uv && uv !== 'low' && uv !== 'moderate') {
-    notes.push(`UV is ${UV_LABELS[uv].toLowerCase()}: cover up and use sunscreen outdoors.`);
-  }
-  return notes.slice(0, 3);
+  const context: InsightContext = {
+    weather,
+    aqi,
+    condition: hasValue(weather.weatherCode) ? classifyWeatherCode(weather.weatherCode) : null,
+    polluted: aqi > 100,
+    particles: dominant === 'pm2_5' || dominant === 'pm10',
+  };
+  return INSIGHT_RULES.filter((rule) => rule.applies(context))
+    .slice(0, 3)
+    .map((rule) => (typeof rule.note === 'string' ? rule.note : rule.note(context)));
 }
 
 /** Weather as the UI and the assistant use it: raw values plus derived labels and insights. */

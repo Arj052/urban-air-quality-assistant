@@ -84,25 +84,25 @@ export class Chat {
   }
 
   /**
-   * @param {string} rawQuestion
-   * @returns {Promise<void>}
+   * Checks the question and that a place is chosen; shows the reason when it can't be asked.
+   * @param {string} question trimmed
    */
-  async ask(rawQuestion) {
-    if (this.busy) return;
-    const question = rawQuestion.trim();
+  readyToAsk(question) {
     if (question === '') {
       this.showError('Type a question first.');
       this.input.focus();
-      return;
+      return null;
     }
     const context = this.getContext();
-    if (!context) {
-      this.showError('Choose a place first, so answers can use its live readings.');
-      return;
-    }
-    this.showError('');
-    this.input.value = '';
+    if (!context) this.showError('Choose a place first, so answers can use its live readings.');
+    return context;
+  }
 
+  /**
+   * Adds the question and an empty, busy answer bubble to the log.
+   * @param {string} question
+   */
+  appendExchange(question) {
     this.log.append(h('div', { className: 'message message--user' }, [h('p', { text: question })]));
     const body = h('div', { className: 'message__body' });
     const source = h('p', { className: 'message__source' });
@@ -113,42 +113,92 @@ export class Chat {
     );
     this.log.append(message);
     message.scrollIntoView({ block: 'nearest' });
+    return { message, body, source };
+  }
+
+  /**
+   * Reads the answer stream into the bubble and returns the full answer text.
+   * @param {AsyncIterable<{ type: string, [key: string]: any }>} events
+   * @param {{ body: HTMLElement, source: HTMLElement }} bubble
+   */
+  async streamInto(events, { body, source }) {
+    let answer = '';
+    for await (const event of events) {
+      const next = applyEvent(event, answer, source);
+      if (next === null) continue;
+      answer = next;
+      renderRichText(body, answer);
+      // Keep the newest text in view while the answer streams in.
+      this.log.scrollTop = this.log.scrollHeight;
+    }
+    if (answer.trim() === '')
+      throw new ApiError('No answer came back. Please try again.', 0, 'empty');
+    return answer;
+  }
+
+  /**
+   * @param {string} question
+   * @param {string} answer
+   */
+  remember(question, answer) {
+    this.history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
+    this.history = this.history.slice(-MAX_HISTORY_TURNS);
+    this.status.textContent = `Aerhaven says: ${answer.replace(/\*\*/g, '')}`;
+  }
+
+  /**
+   * @param {string} rawQuestion
+   * @returns {Promise<void>}
+   */
+  async ask(rawQuestion) {
+    if (this.busy) return;
+    const question = rawQuestion.trim();
+    const context = this.readyToAsk(question);
+    if (!context) return;
+    this.showError('');
+    this.input.value = '';
+
+    const bubble = this.appendExchange(question);
     this.status.textContent = 'Aerhaven is answering.';
     this.setBusy(true);
-
-    let answer = '';
     try {
       const events = this.stream({ question, history: [...this.history], ...context });
-      for await (const event of events) {
-        if (event.type === 'source')
-          source.textContent = SOURCE_NOTES[/** @type {'claude'|'rules'} */ (event.source)] ?? '';
-        else if (event.type === 'reset') answer = '';
-        else if (event.type === 'delta') answer += event.text;
-        else if (event.type === 'error') throw new ApiError(event.message, 0, 'assistant_error');
-        else continue;
-        renderRichText(body, answer);
-        // Keep the newest text in view while the answer streams in.
-        this.log.scrollTop = this.log.scrollHeight;
-      }
-      if (answer.trim() === '')
-        throw new ApiError('No answer came back. Please try again.', 0, 'empty');
-      this.history.push(
-        { role: 'user', content: question },
-        { role: 'assistant', content: answer },
-      );
-      this.history = this.history.slice(-MAX_HISTORY_TURNS);
-      this.status.textContent = `Aerhaven says: ${answer.replace(/\*\*/g, '')}`;
+      this.remember(question, await this.streamInto(events, bubble));
     } catch (error) {
       const text =
         error instanceof ApiError
           ? error.message
           : 'The assistant is unavailable right now. Please try again.';
-      renderRichText(body, text);
-      source.textContent = '';
+      renderRichText(bubble.body, text);
+      bubble.source.textContent = '';
       this.status.textContent = text;
     } finally {
-      message.setAttribute('aria-busy', 'false');
+      bubble.message.setAttribute('aria-busy', 'false');
       this.setBusy(false);
     }
+  }
+}
+
+/**
+ * Applies one stream event. Returns the updated answer text, or null when the event doesn't
+ * change it (unknown types are ignored, so the server can add new ones safely).
+ * @param {{ type: string, [key: string]: any }} event
+ * @param {string} answer text so far
+ * @param {HTMLElement} source the "answered by" note
+ * @returns {string | null}
+ */
+function applyEvent(event, answer, source) {
+  switch (event.type) {
+    case 'source':
+      source.textContent = SOURCE_NOTES[/** @type {'claude'|'rules'} */ (event.source)] ?? '';
+      return answer;
+    case 'reset':
+      return '';
+    case 'delta':
+      return answer + event.text;
+    case 'error':
+      throw new ApiError(event.message, 0, 'assistant_error');
+    default:
+      return null;
   }
 }

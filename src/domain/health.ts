@@ -101,80 +101,91 @@ const ACTIVITY_GUIDANCE: Readonly<Record<RiskLevel, (activity: string) => string
 export const SEEK_HELP_MESSAGE =
   'Seek urgent medical help for severe breathlessness, chest pain, fainting or confusion.';
 
+/** What every advice rule gets to look at. */
+interface AdviceContext {
+  level: number;
+  riskLevel: RiskLevel;
+  dominant: PollutantId | null;
+  profile: UserProfile;
+}
+
+/**
+ * Personalised advice, in the order it is shown. Each rule pairs who/when it applies with the
+ * advice: masks and windows once the air is unhealthy for sensitive groups, pollutant-specific
+ * timing, commuting, and extra care for health conditions and age groups.
+ */
+const ADVICE_RULES: ReadonlyArray<{
+  applies: (context: AdviceContext) => boolean;
+  advice: string | ((context: AdviceContext) => string);
+}> = [
+  {
+    applies: ({ riskLevel }) => riskLevel !== 'low',
+    advice:
+      'Stop and rest if you notice coughing, wheezing, chest tightness or shortness of breath.',
+  },
+  {
+    applies: ({ level, dominant }) => level >= 2 && dominant !== null,
+    advice: ({ dominant }) => {
+      const info = POLLUTANTS[dominant as PollutantId];
+      return info.kind === 'particle'
+        ? 'If you must go out, a well-fitted N95 or FFP2 respirator cuts particle exposure; cloth masks do little.'
+        : `Masks do not filter gases such as ${info.shortName}; reducing time outside is more effective.`;
+    },
+  },
+  {
+    applies: ({ level }) => level >= 2,
+    advice:
+      'Keep windows closed while pollution is high and run a HEPA air purifier if you have one.',
+  },
+  {
+    applies: ({ level, dominant }) => level >= 1 && dominant === 'ozone',
+    advice: 'Ozone usually peaks in the afternoon, so mornings tend to be cleaner.',
+  },
+  {
+    applies: ({ level, dominant }) => level >= 1 && dominant === 'nitrogen_dioxide',
+    advice: 'Avoid busy roads and rush hour, where nitrogen dioxide is highest.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 1 && profile.activity === 'commuting',
+    advice:
+      'Driving? Keep windows shut with ventilation on recirculate. Walking or cycling? Use quieter side streets.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 1 && profile.conditions.includes('respiratory'),
+    advice: 'Carry your reliever inhaler and follow your asthma or COPD action plan.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 1 && profile.conditions.includes('cardiovascular'),
+    advice: 'Watch for chest pain, palpitations or unusual tiredness and avoid strenuous effort.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 1 && profile.ageGroup === 'child',
+    advice: 'Children breathe more air for their size: keep outdoor play short and calm.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 1 && profile.ageGroup === 'older_adult',
+    advice: 'Plan lighter activity with more rest; older adults feel effects sooner.',
+  },
+  {
+    applies: ({ level, profile }) => level >= 2 && profile.conditions.includes('pregnancy'),
+    advice: 'Limit time outdoors: pollution exposure in pregnancy is linked to low birth weight.',
+  },
+];
+
 /** Builds personalised, actionable guidance from the current AQI, main pollutant and profile. */
 export function buildHealthAdvice(
   aqi: number,
   dominant: PollutantId | null,
   profile: UserProfile,
 ): HealthAdvice {
-  const category = getAqiCategory(aqi);
-  const level = category.level;
   const riskLevel = assessRisk(aqi, profile);
-  const activityLabel = ACTIVITY_INFO[profile.activity].label;
-  const dominantInfo = dominant ? POLLUTANTS[dominant] : null;
-  const recommendations: string[] = [ACTIVITY_GUIDANCE[riskLevel](activityLabel)];
-
-  if (riskLevel !== 'low') {
-    recommendations.push(
-      'Stop and rest if you notice coughing, wheezing, chest tightness or shortness of breath.',
-    );
-  }
-
-  if (level >= 2 && dominantInfo) {
-    recommendations.push(
-      dominantInfo.kind === 'particle'
-        ? 'If you must go out, a well-fitted N95 or FFP2 respirator cuts particle exposure; cloth masks do little.'
-        : `Masks do not filter gases such as ${dominantInfo.shortName}; reducing time outside is more effective.`,
-    );
-  }
-
-  if (level >= 2) {
-    recommendations.push(
-      'Keep windows closed while pollution is high and run a HEPA air purifier if you have one.',
-    );
-  }
-
-  if (level >= 1 && dominant === 'ozone') {
-    recommendations.push('Ozone usually peaks in the afternoon, so mornings tend to be cleaner.');
-  } else if (level >= 1 && dominant === 'nitrogen_dioxide') {
-    recommendations.push('Avoid busy roads and rush hour, where nitrogen dioxide is highest.');
-  }
-
-  if (level >= 1 && profile.activity === 'commuting') {
-    recommendations.push(
-      'Driving? Keep windows shut with ventilation on recirculate. Walking or cycling? Use quieter side streets.',
-    );
-  }
-
-  if (level >= 1) {
-    if (profile.conditions.includes('respiratory')) {
-      recommendations.push(
-        'Carry your reliever inhaler and follow your asthma or COPD action plan.',
-      );
-    }
-    if (profile.conditions.includes('cardiovascular')) {
-      recommendations.push(
-        'Watch for chest pain, palpitations or unusual tiredness and avoid strenuous effort.',
-      );
-    }
-    if (profile.ageGroup === 'child') {
-      recommendations.push(
-        'Children breathe more air for their size: keep outdoor play short and calm.',
-      );
-    }
-    if (profile.ageGroup === 'older_adult') {
-      recommendations.push(
-        'Plan lighter activity with more rest; older adults feel effects sooner.',
-      );
-    }
-  }
-
-  if (level >= 2 && profile.conditions.includes('pregnancy')) {
-    recommendations.push(
-      'Limit time outdoors: pollution exposure in pregnancy is linked to low birth weight.',
-    );
-  }
-
+  const context: AdviceContext = { level: getAqiCategory(aqi).level, riskLevel, dominant, profile };
+  const recommendations = [
+    ACTIVITY_GUIDANCE[riskLevel](ACTIVITY_INFO[profile.activity].label),
+    ...ADVICE_RULES.filter((rule) => rule.applies(context)).map((rule) =>
+      typeof rule.advice === 'string' ? rule.advice : rule.advice(context),
+    ),
+  ];
   return {
     riskLevel,
     riskLabel: RISK_LABELS[riskLevel],

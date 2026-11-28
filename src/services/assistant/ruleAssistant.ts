@@ -163,16 +163,25 @@ function timingAnswer(report: AirQualityReport, name: string | null): string[] {
   ];
 }
 
+function pollutantLevelSentence(
+  reading: AirQualityReport['pollutants'][number] | undefined,
+  info: (typeof POLLUTANTS)[keyof typeof POLLUTANTS],
+): string {
+  if (reading?.concentration === null || reading?.concentration === undefined) {
+    return 'There is no current reading for it here.';
+  }
+  return `It is at ${reading.concentration} µg/m³ right now, ${reading.whoRatio}× the WHO ${info.whoAveraging} guideline of ${info.whoGuideline} µg/m³.`;
+}
+
 function pollutantAnswer(report: AirQualityReport, question: string): string[] {
   const asked = POLLUTANT_PATTERNS.find(([, pattern]) => pattern.test(question))?.[0];
   const id = asked ?? report.dominantPollutant?.id;
   if (!id) return [currentSentence(report, null)];
   const info = POLLUTANTS[id];
-  const reading = report.pollutants.find((p) => p.id === id);
-  const level =
-    reading?.concentration !== null && reading?.concentration !== undefined
-      ? `It is at ${reading.concentration} µg/m³ right now, ${reading.whoRatio}× the WHO ${info.whoAveraging} guideline of ${info.whoGuideline} µg/m³.`
-      : 'There is no current reading for it here.';
+  const level = pollutantLevelSentence(
+    report.pollutants.find((p) => p.id === id),
+    info,
+  );
   const isMain = report.dominantPollutant?.id === id ? ' It is the main pollutant here today.' : '';
   return [
     `${info.shortName} (${info.name.toLowerCase()}) comes mainly from ${info.sources}. It ${info.healthEffects}.${isMain}`,
@@ -199,8 +208,18 @@ function weatherAnswer(report: AirQualityReport, name: string | null): string[] 
       currentSentence(report, name),
     ];
   }
+  return [
+    weatherOpening(weather, name),
+    currentSentence(report, name),
+    ...(weather.insights.length > 0
+      ? weather.insights
+      : ["The weather isn't making the air noticeably better or worse right now."]),
+  ];
+}
+
+/** Reads like a weather line: "Clear night, 25°C in Pune, with humidity at 45% and …". */
+function weatherOpening(weather: NonNullable<AirQualityReport['weather']>, name: string | null) {
   const where = name ? ` in ${name}` : '';
-  // Reads like a weather line: "Clear night, 25°C in Pune, with humidity at 45% and …".
   const details = [
     weather.condition ? weather.condition.label : null,
     weather.temperature === null ? null : `${Math.round(weather.temperature)}°C`,
@@ -211,17 +230,8 @@ function weatherAnswer(report: AirQualityReport, name: string | null): string[] 
       ? null
       : `wind at ${Math.round(weather.windSpeed)} km/h${weather.windFrom ? ` from the ${COMPASS_NAMES[weather.windFrom]}` : ''}`,
   ].filter(Boolean);
-  const opening =
-    details.length > 0
-      ? `${details.join(', ')}${where}${extras.length > 0 ? `, with ${extras.join(' and ')}` : ''}.`
-      : '';
-  return [
-    opening,
-    currentSentence(report, name),
-    ...(weather.insights.length > 0
-      ? weather.insights
-      : ["The weather isn't making the air noticeably better or worse right now."]),
-  ];
+  if (details.length === 0) return '';
+  return `${details.join(', ')}${where}${extras.length > 0 ? `, with ${extras.join(' and ')}` : ''}.`;
 }
 
 function summaryAnswer(report: AirQualityReport, name: string | null): string[] {

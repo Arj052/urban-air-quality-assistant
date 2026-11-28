@@ -260,6 +260,28 @@ export function renderReading(doc, report, placeName) {
 }
 
 /**
+ * What the scene should show. Without weather it falls back to a clear sky and the local clock.
+ * @param {Report} report
+ */
+function sceneState(report) {
+  const weather = report.weather;
+  if (!weather) {
+    return {
+      sky: 'clear',
+      time: isDaytime(report.observedAt) ? 'day' : 'night',
+      wind: windLevel(null),
+      label: null,
+    };
+  }
+  return {
+    sky: weather.condition?.id ?? 'clear',
+    time: weather.isDay ? 'day' : 'night',
+    wind: windLevel(weather.windSpeed),
+    label: weather.condition?.label ?? null,
+  };
+}
+
+/**
  * Points the illustration at the live conditions: sky and time of day from the weather (or the
  * local clock when weather is missing). Smog and particles follow body[data-air].
  * @param {Document} doc
@@ -267,14 +289,11 @@ export function renderReading(doc, report, placeName) {
  * @param {string} placeName
  */
 export function renderScene(doc, report, placeName) {
-  const hero = byId(doc, 'reading');
-  const weather = report.weather;
-  hero.dataset.sky = weather?.condition?.id ?? 'clear';
-  hero.dataset.time = (weather ? weather.isDay : isDaytime(report.observedAt)) ? 'day' : 'night';
-  hero.dataset.wind = windLevel(weather?.windSpeed ?? null);
+  const { sky, time, wind, label } = sceneState(report);
+  Object.assign(byId(doc, 'reading').dataset, { sky, time, wind });
   byId(doc, 'scene').setAttribute(
     'aria-label',
-    describeScene(report.category.id, weather?.condition?.label ?? null, placeName),
+    describeScene(report.category.id, label, placeName),
   );
   byId(doc, 'scene-caption').textContent =
     `Drawn from live data at ${clockTime(report.observedAt)}`;

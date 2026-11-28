@@ -32,6 +32,19 @@ export default tseslint.config(
     },
   },
   {
+    // Keep app code small and readable. Tests are exempt: a describe() block is naturally long.
+    files: ['src/**/*.ts', 'public/js/**/*.js'],
+    rules: {
+      complexity: ['error', 10],
+      'max-depth': ['error', 3],
+      'max-params': ['error', 4],
+      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
+      'max-nested-callbacks': ['error', 3],
+      'no-else-return': 'error',
+      'prefer-const': 'error',
+    },
+  },
+  {
     files: ['tests/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

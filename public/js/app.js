@@ -153,14 +153,22 @@ async function loadReport({ focus = false } = {}) {
     );
     if (focus) placeHeading.focus();
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return;
-    const message = error instanceof ApiError ? error.message : 'Could not load air quality.';
-    errorMessage.textContent = message;
-    errorBox.hidden = false;
-    announce(message);
+    showReportError(error);
   } finally {
     if (state.controller === controller) loading.hidden = true;
   }
+}
+
+/**
+ * Shows why the report failed to load. A cancelled request (a newer one replaced it) is silent.
+ * @param {unknown} error
+ */
+function showReportError(error) {
+  if (error instanceof DOMException && error.name === 'AbortError') return;
+  const message = error instanceof ApiError ? error.message : 'Could not load air quality.';
+  errorMessage.textContent = message;
+  errorBox.hidden = false;
+  announce(message);
 }
 
 /** @param {Place} place */

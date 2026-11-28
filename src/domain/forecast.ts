@@ -69,6 +69,28 @@ export interface BestWindowOptions {
 }
 
 /**
+ * Scores one candidate window: its average AQI, or null if it isn't usable (hours missing from
+ * the series, outside the daytime limits, or with a gap in the readings).
+ */
+function scoreWindow(
+  window: readonly HourlyPoint[],
+  durationHours: number,
+  daytime: { earliestHour: number; latestHour: number },
+): OutdoorWindow | null {
+  const first = window[0] as HourlyPoint;
+  const end = addHours((window[window.length - 1] as HourlyPoint).time, 1);
+  const startHour = hourOf(first.time);
+  const contiguous = addHours(first.time, durationHours) === end;
+  const inDaytime =
+    startHour >= daytime.earliestHour && startHour + durationHours <= daytime.latestHour;
+  if (!contiguous || !inDaytime || window.some((p) => p.aqi === null)) return null;
+  const averageAqi = Math.round(
+    window.reduce((sum, p) => sum + (p.aqi as number), 0) / window.length,
+  );
+  return { start: first.time, end, averageAqi, categoryId: getAqiCategory(averageAqi).id };
+}
+
+/**
  * Finds the cleanest consecutive daytime window in the forecast: the one with the lowest
  * average AQI. Ties go to the earliest window. Returns null when no complete window exists.
  */
@@ -80,33 +102,17 @@ export function findBestWindow(
   const { durationHours = 2, horizonHours = 24, earliestHour = 6, latestHour = 21 } = options;
   if (durationHours < 1) throw new RangeError('durationHours must be at least 1');
   const points = upcomingHours(hourly, from, horizonHours);
-  let best: OutdoorWindow | null = null;
-
+  const candidates: OutdoorWindow[] = [];
   for (let i = 0; i + durationHours <= points.length; i += 1) {
     const window = points.slice(i, i + durationHours);
-    const first = window[0] as HourlyPoint;
-    const last = window[window.length - 1] as HourlyPoint;
-    const end = addHours(last.time, 1);
-    // The hourly series must be contiguous inside the window.
-    if (addHours(first.time, durationHours) !== end) continue;
-    const startHour = hourOf(first.time);
-    const endHour = startHour + durationHours;
-    if (startHour < earliestHour || endHour > latestHour) continue;
-    if (window.some((p) => p.aqi === null)) continue;
-
-    const average = Math.round(
-      window.reduce((sum, p) => sum + (p.aqi as number), 0) / window.length,
-    );
-    if (best === null || average < best.averageAqi) {
-      best = {
-        start: first.time,
-        end,
-        averageAqi: average,
-        categoryId: getAqiCategory(average).id,
-      };
-    }
+    const candidate = scoreWindow(window, durationHours, { earliestHour, latestHour });
+    if (candidate) candidates.push(candidate);
   }
-  return best;
+  // reduce keeps the first of equal averages, so ties go to the earliest window.
+  return candidates.reduce<OutdoorWindow | null>(
+    (best, candidate) => (best && best.averageAqi <= candidate.averageAqi ? best : candidate),
+    null,
+  );
 }
 
 export type TrendDirection = 'improving' | 'worsening' | 'stable';
@@ -117,13 +123,19 @@ export interface Trend {
   nextAverage: number;
 }
 
+export interface TrendOptions {
+  /** How many upcoming hours to average. */
+  hours?: number;
+  /** Change in AQI that counts as improving or worsening rather than stable. */
+  threshold?: number;
+}
+
 /** Compares the current AQI with the average of the next few hours. */
 export function summarizeTrend(
   currentAqi: number,
   hourly: readonly HourlyPoint[],
   from: string,
-  hours = 6,
-  threshold = 10,
+  { hours = 6, threshold = 10 }: TrendOptions = {},
 ): Trend | null {
   const next = upcomingHours(hourly, addHours(from, 1), hours).filter(
     (p): p is HourlyPoint & { aqi: number } => p.aqi !== null,

@@ -33,19 +33,29 @@ export async function request(path, init = {}, fetchImpl = fetch) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(NETWORK_MESSAGE, 0, 'network_error');
   }
-  if (!response.ok) {
-    let message = 'Something went wrong. Please try again.';
-    let code = 'http_error';
-    try {
-      const body = await response.json();
-      if (typeof body?.error?.message === 'string') message = body.error.message;
-      if (typeof body?.error?.code === 'string') code = body.error.code;
-    } catch {
-      // Non-JSON error body: keep the generic message.
-    }
-    throw new ApiError(message, response.status, code);
-  }
+  if (!response.ok) throw await errorFromResponse(response);
   return response;
+}
+
+/**
+ * Turns a failed response into an ApiError, using the server's `{ error: { code, message } }`
+ * body when there is one and a generic message otherwise.
+ * @param {Response} response
+ * @returns {Promise<ApiError>}
+ */
+async function errorFromResponse(response) {
+  /** @type {{ message?: unknown, code?: unknown }} */
+  let error = {};
+  try {
+    error = (await response.json())?.error ?? {};
+  } catch {
+    // Non-JSON error body: keep the generic message.
+  }
+  return new ApiError(
+    typeof error.message === 'string' ? error.message : 'Something went wrong. Please try again.',
+    response.status,
+    typeof error.code === 'string' ? error.code : 'http_error',
+  );
 }
 
 /**
