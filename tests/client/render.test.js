@@ -131,6 +131,9 @@ describe('renderReport', () => {
     expect(byId(document, 'place-name').textContent).toBe('Delhi, India');
     expect(byId(document, 'aqi-value').textContent).toBe('182');
     expect(byId(document, 'aqi-category').textContent).toBe('Unhealthy');
+    // The giant background word is decoration: drawn by CSS, never part of the page's text.
+    expect(byId(document, 'hero-ghost').dataset.label).toBe('Unhealthy');
+    expect(byId(document, 'hero-ghost').textContent).toBe('');
     expect(byId(document, 'observed-at').getAttribute('datetime')).toBe('2026-11-26T16:00');
     expect(byId(document, 'dominant').textContent).toBe(
       'Main pollutant: fine particles (PM2.5), 7.3× the WHO guideline.',

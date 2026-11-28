@@ -25,13 +25,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/css/base.css" />
-    <link rel="stylesheet" href="/css/header.css" />
-    <link rel="stylesheet" href="/css/hero.css" />
-    <link rel="stylesheet" href="/css/panels.css" />
-    <link rel="stylesheet" href="/css/assistant.css" />
-    <link rel="stylesheet" href="/css/scene.css" />
-    <link rel="stylesheet" href="/css/preferences.css" />
+    <link rel="stylesheet" href="/css/styles.css" />
     <!-- Fetch every module in parallel instead of discovering them one import at a time. -->
     <link rel="modulepreload" href="/js/api.js" />
     <link rel="modulepreload" href="/js/chat.js" />
@@ -250,7 +244,7 @@
         aria-labelledby="reading-title"
       >
         <div class="hero__info">
-          <p id="hero-ghost" class="hero__ghost" aria-hidden="true"></p>
+          <div id="hero-ghost" class="hero__ghost" aria-hidden="true"></div>
           <div id="empty-state" class="hero__empty">
             <h1 id="reading-title" class="hero__headline">See the air you're breathing</h1>
             <p class="hero__lead">
@@ -284,7 +278,7 @@
               <span id="aqi-value" class="hero__aqi"></span>
               <span class="hero__unit">US AQI</span>
             </p>
-            <p id="aqi-category" class="hero__category"></p>
+            <div id="aqi-category" class="hero__category"></div>
             <div class="scale" aria-hidden="true">
               <div class="scale__track">
                 <span data-category="good"></span>

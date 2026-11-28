@@ -158,8 +158,8 @@ src/
   middleware/    Security headers, rate limits, request logging, error handling
   app.ts         App factory (dependency injection, so tests need no network)
   server.ts      Entry point: config, wiring, graceful shutdown
-public/          index.html (with the inline SVG scene and icons), css/ (one file per part of the
-                 page), ES-module JS (type-checked with // @ts-check), self-hosted fonts
+public/          index.html (with the inline SVG scene and icons), CSS (sectioned, no inline styles), ES-module
+                 JS (type-checked with // @ts-check), self-hosted fonts
 tests/           unit/ (domain and services), integration/ (HTTP API and security), client/ (jsdom and axe)
 ```
 
