@@ -271,7 +271,12 @@ export function placeFromQuery(search) {
   const longitude = Number(lon);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  const name = (params.get('name') ?? '').trim().slice(0, 120);
+  // The name comes from whoever made the link, so keep only characters found in place names.
+  const name = (params.get('name') ?? '')
+    .replace(/[^\p{L}\p{M}\p{N} ,.'’()-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
   return { name: name || 'Shared location', latitude, longitude };
 }
 

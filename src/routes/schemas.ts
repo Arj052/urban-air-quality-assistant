@@ -13,6 +13,20 @@ const cleanText = (max: number) =>
 
 /** Letters (any script), digits, spaces and common punctuation in place names. */
 const PLACE_NAME = /^[\p{L}\p{M}\p{N} ,.'’()-]+$/u;
+const NOT_PLACE_NAME_CHARS = /[^\p{L}\p{M}\p{N} ,.'’()-]+/gu;
+
+/**
+ * A display name sent by the client. It goes into the assistant's prompt, so anything that isn't
+ * part of a place name (tags such as `</air_quality_report>`, quotes, symbols) becomes a space.
+ */
+const placeLabel = cleanText(120)
+  .transform((value) => value.replace(NOT_PLACE_NAME_CHARS, ' ').replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1));
+
+/** Turns must alternate user, assistant, user, … and end with an answer, as the model expects. */
+const alternates = (turns: readonly { role: 'user' | 'assistant' }[]): boolean =>
+  turns.length % 2 === 0 &&
+  turns.every((turn, i) => turn.role === (i % 2 === 0 ? 'user' : 'assistant'));
 
 const numberFromQuery = (min: number, max: number) =>
   z.string().trim().min(1).transform(Number).pipe(z.number().min(min).max(max));
@@ -64,13 +78,13 @@ export const chatBodySchema = z
       )
       .max(10)
       .default([])
-      .refine((turns) => turns.length === 0 || turns[0]?.role === 'user', {
-        message: 'History must start with a user message',
+      .refine(alternates, {
+        message: 'History must alternate user and assistant turns, starting with the user',
       }),
     location: z.object({
       latitude,
       longitude,
-      name: cleanText(120).optional(),
+      name: placeLabel.optional(),
     }),
     profile: profileSchema.default({ conditions: [], ageGroup: 'adult', activity: 'walking' }),
   })

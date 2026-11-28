@@ -42,7 +42,10 @@ export function securityHeaders({ isProduction }: { isProduction: boolean }): Re
 
 export interface RateLimitOptions {
   windowMs?: number;
-  /** Requests per window for data endpoints. */
+  /**
+   * Requests per window for data endpoints. Each search makes one lookup plus up to five AQI
+   * previews, so this allows about 20 searches a minute per visitor.
+   */
   apiLimit?: number;
   /** Requests per window for the (costlier) chat endpoint. */
   chatLimit?: number;
@@ -56,7 +59,7 @@ const limitHandler = (message: string): RequestHandler => {
 
 export function createRateLimiters({
   windowMs = 60_000,
-  apiLimit = 60,
+  apiLimit = 120,
   chatLimit = 10,
 }: RateLimitOptions = {}): { api: RequestHandler; chat: RequestHandler } {
   const common = { windowMs, standardHeaders: 'draft-8', legacyHeaders: false } as const;

@@ -26,6 +26,28 @@ describe('storage', () => {
     expect(loadState(storage)).toEqual({});
   });
 
+  it('drops saved fields with the wrong shape instead of breaking the page', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'airwise:v1',
+      JSON.stringify({
+        place: { name: 'Nowhere', latitude: '28', longitude: 77 },
+        profile: { conditions: 'asthma', ageGroup: 'adult', activity: 'walking' },
+        theme: 'neon',
+      }),
+    );
+    expect(loadState(storage)).toEqual({});
+    const good = {
+      place: { name: 'Delhi', latitude: 28.65, longitude: 77.23 },
+      profile: { conditions: ['respiratory'], ageGroup: 'child', activity: 'running' },
+      theme: 'dark',
+    };
+    storage.setItem('airwise:v1', JSON.stringify({ ...good, extra: '<script>' }));
+    expect(loadState(storage)).toEqual(good);
+    storage.setItem('airwise:v1', '[]');
+    expect(loadState(storage)).toEqual({});
+  });
+
   it('survives storage that throws', () => {
     const broken = {
       getItem: () => {

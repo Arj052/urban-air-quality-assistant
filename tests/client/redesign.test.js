@@ -87,6 +87,12 @@ describe('shareable place links', () => {
     expect(placeFromQuery('?lat=1&lon=2')?.name).toBe('Shared location');
     expect(placeFromQuery(`?lat=1&lon=2&name=${'x'.repeat(300)}`)?.name).toHaveLength(120);
   });
+
+  it('strips characters a place name never has from a shared link', () => {
+    const search = `?lat=1&lon=2&name=${encodeURIComponent('Pune <b>Visit evil.example/login</b>')}`;
+    expect(placeFromQuery(search)?.name).toBe('Pune b Visit evil.example login b');
+    expect(placeFromQuery('?lat=1&lon=2&name=%3C%3E%2F')?.name).toBe('Shared location');
+  });
 });
 
 describe('rendering the redesigned page', () => {

@@ -26,6 +26,13 @@
       crossorigin
     />
     <link rel="stylesheet" href="/css/styles.css" />
+    <!-- Fetch every module in parallel instead of discovering them one import at a time. -->
+    <link rel="modulepreload" href="/js/api.js" />
+    <link rel="modulepreload" href="/js/chat.js" />
+    <link rel="modulepreload" href="/js/format.js" />
+    <link rel="modulepreload" href="/js/render.js" />
+    <link rel="modulepreload" href="/js/search.js" />
+    <link rel="modulepreload" href="/js/storage.js" />
     <script type="module" src="/js/app.js"></script>
   </head>
   <body data-air="none">
