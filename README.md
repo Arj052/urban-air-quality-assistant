@@ -272,7 +272,9 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 
 - **Caching:** readings are cached for 10 minutes and place searches for 4 hours, keyed by
   coordinates rounded to ~1 km so nearby users share entries. Concurrent identical requests share
-  one upstream call. HTTP `Cache-Control` lets browsers and CDNs reuse responses.
+  one upstream call. HTTP `Cache-Control` lets browsers and CDNs reuse responses: fonts and
+  images for a day, while the page, scripts and styles are re-checked by ETag on each visit (a
+  304 when unchanged), so a new deploy reaches everyone immediately.
 - **Lean frontend:** no framework and no bundle. Native ES modules, two self-hosted variable
   fonts (34 KB and 50 KB), and gzip compression. The view and icons are inline SVG, so
   the scene costs no image downloads, and its animations only move `transform` and `opacity`.

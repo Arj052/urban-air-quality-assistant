@@ -272,9 +272,21 @@ describe('unknown routes and static files', () => {
     expect(res.text).toContain('<html lang="en" data-theme="dark">');
   });
 
-  it('caches static assets in production', async () => {
-    const res = await request(testApp({ isProduction: true })).get('/css/styles.css');
+  it('caches fonts and images for a day in production', async () => {
+    const res = await request(testApp({ isProduction: true })).get('/favicon.svg');
     expect(res.status).toBe(200);
-    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.headers['cache-control']).toBe('public, max-age=86400');
+  });
+
+  it('makes browsers re-check code and styles so a deploy shows up at once', async () => {
+    const app = testApp({ isProduction: true });
+    for (const path of ['/css/styles.css', '/js/app.js']) {
+      const res = await request(app).get(path);
+      expect(res.headers['cache-control']).toBe('no-cache');
+      const again = await request(app)
+        .get(path)
+        .set('If-None-Match', res.headers.etag ?? '');
+      expect(again.status).toBe(304);
+    }
   });
 });

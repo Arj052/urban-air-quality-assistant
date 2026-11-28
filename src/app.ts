@@ -15,6 +15,8 @@ import { silentLogger, type Logger } from './utils/logger.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
+const REVALIDATE = /\.(?:html|js|css)$/;
+
 export interface AppOptions {
   provider: AirQualityProvider;
   assistant: Assistant;
@@ -62,9 +64,12 @@ export function createApp({
 
   app.use(
     express.static(PUBLIC_DIR, {
-      maxAge: isProduction ? '1h' : 0,
+      maxAge: isProduction ? '1d' : 0,
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        // Page, code and styles change with every deploy and have no version in their names, so
+        // browsers re-check them each visit (a cheap 304 via ETag when unchanged). Fonts and
+        // images rarely change and keep the long cache.
+        if (REVALIDATE.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
       },
     }),
   );
