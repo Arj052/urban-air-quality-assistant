@@ -106,6 +106,20 @@ body {
   --frame-rule: #24313a;
 }
 
+/* The AQI colour washed into the page: strongest at the top, gone by the second screen. Set on
+   body, where the category colour lives, and kept dark enough that text passes AA everywhere. */
+:root[data-theme='dark'] body {
+  --page-glow: color-mix(in oklab, var(--hero-tint) 30%, var(--paper));
+  --page-glow-soft: color-mix(in oklab, var(--hero-tint) 12%, var(--paper));
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--page-glow) 0, var(--page-glow-soft) 70vh, var(--paper) 150vh);
+}
+
+:root[data-theme='dark'] .site-header {
+  background: var(--page-glow);
+}
+
 body[data-air='good'] {
   --hero-tint: #1f8a45;
   --cat: var(--aqi-good);

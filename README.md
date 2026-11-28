@@ -301,8 +301,10 @@ container. See [SECURITY.md](SECURITY.md) for the full list.
 - All motion (drifting clouds, rain, particles, the counting number) runs only
   when the visitor hasn't asked for reduced motion. Also respects forced-colours mode. The layout
   works on a 375 px phone with no horizontal scrolling.
-- The page opens in light mode regardless of the system theme; a toggle in the header switches to
-  dark and remembers the choice (`localStorage`), rather than silently following OS preference.
+- The page opens in dark mode, with the current AQI colour washed into the background as a soft
+  gradient that fades as you scroll and changes when the reading does. A toggle in the header
+  switches to light and remembers the choice (`localStorage`). The tint is capped so text keeps
+  at least 5:1 contrast in every AQI category.
 - Typefaces: **Atkinson Hyperlegible Next** for body text, designed by the Braille Institute for
   low-vision readers, and **Unbounded** for headings and numbers, including a giant, low-opacity
   repeat of the current AQI category behind the reading.

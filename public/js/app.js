@@ -64,8 +64,8 @@ const state = {
   profile: saved.profile ?? { conditions: [], ageGroup: 'adult', activity: 'walking' },
   report: null,
   controller: null,
-  // Light by default, regardless of the system theme; dark is an explicit, remembered choice.
-  theme: saved.theme === 'dark' ? 'dark' : 'light',
+  // Dark by default, so the AQI colour glows behind the page; light is a remembered choice.
+  theme: saved.theme === 'light' ? 'light' : 'dark',
 };
 
 /** @param {string} message */

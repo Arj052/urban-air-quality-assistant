@@ -269,7 +269,7 @@ describe('unknown routes and static files', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.headers['cache-control']).toBe('no-cache');
-    expect(res.text).toContain('<html lang="en">');
+    expect(res.text).toContain('<html lang="en" data-theme="dark">');
   });
 
   it('caches static assets in production', async () => {
