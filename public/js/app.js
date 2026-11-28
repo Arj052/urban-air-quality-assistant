@@ -84,7 +84,8 @@ function persist() {
   saveState({
     ...(state.place ? { place: state.place } : {}),
     profile: state.profile,
-    theme: state.theme,
+    // Only a switch to light is a choice worth remembering; dark is what everyone starts with.
+    ...(state.theme === 'light' ? { theme: 'light' } : {}),
   });
 }
 

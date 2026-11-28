@@ -4,9 +4,12 @@
  * cookies), so every access is guarded and the app works without it.
  */
 
-const KEY = 'aerhaven:v1';
-/** Where settings lived before the app was renamed; read once so nobody loses them. */
-const LEGACY_KEY = 'airwise:v1';
+const KEY = 'aerhaven:v2';
+/**
+ * Older keys, newest first. Their place and profile are still read so nobody loses them, but not
+ * their theme: those versions saved the default theme even when nobody had chosen one.
+ */
+const LEGACY_KEYS = ['aerhaven:v1', 'airwise:v1'];
 
 /**
  * @typedef {{ name: string, latitude: number, longitude: number }} SavedPlace
@@ -20,9 +23,13 @@ const LEGACY_KEY = 'airwise:v1';
  */
 export function loadState(storage = globalThis.localStorage) {
   try {
-    const raw = storage?.getItem(KEY) ?? storage?.getItem(LEGACY_KEY);
-    if (!raw) return {};
-    return sanitize(JSON.parse(raw));
+    const current = storage?.getItem(KEY);
+    if (current) return sanitize(JSON.parse(current));
+    const legacy = LEGACY_KEYS.map((key) => storage?.getItem(key)).find(Boolean);
+    if (!legacy) return {};
+    const saved = sanitize(JSON.parse(legacy));
+    delete saved.theme;
+    return saved;
   } catch {
     return {};
   }
