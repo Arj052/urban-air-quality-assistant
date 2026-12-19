@@ -1,21 +1,57 @@
 name: Keep the demo awake
 
 # Render's free plan puts the service to sleep after 15 idle minutes, and the next visitor sees a
-# "waking up" page for up to a minute. A light ping every 10 minutes keeps the app ready.
+# "waking up" page for up to a minute.
+#
+# GitHub runs scheduled jobs late or skips them (gaps of 20+ hours have happened here), so one
+# ping per scheduled run can't keep the app awake. Instead each run stays alive for ~5h40m,
+# pinging every 9 minutes, then starts the next run itself. The hourly schedule is only a
+# backup that restarts the chain if it ever breaks. The repo is public, so these minutes are free.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long this run keeps pinging before handing over (for testing)
+        default: '340'
 
-permissions: {}
+# Only one pinger at a time: a newer run takes over from an older one.
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
+
+permissions:
+  actions: write # lets the run start its successor
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 355
     steps:
-      # GitHub often runs scheduled jobs hours apart, so the ping can land on a sleeping app.
-      # While Render wakes it up it answers 502 for a while (once over 75 seconds), so keep
-      # retrying for up to 4 minutes before calling the run a failure.
-      - name: Ping the health endpoint
-        run: curl --fail --silent --show-error --retry 15 --retry-delay 15 --retry-max-time 240 --retry-all-errors --max-time 60 https://aerhaven.onrender.com/api/health
+      - name: Ping the health endpoint every 9 minutes
+        env:
+          URL: https://aerhaven.onrender.com/api/health
+          MINUTES: ${{ inputs.minutes || '340' }}
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "::error::minutes must be a number"; exit 1;; esac
+          end=$(( $(date +%s) + MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            # Render answers 502 while it wakes a sleeping app, so retry for up to 4 minutes.
+            if curl --fail --silent --show-error --retry 15 --retry-delay 15 --retry-max-time 240 \
+                 --retry-all-errors --max-time 60 "$URL"; then
+              echo " $(date -u +%H:%M) ok"
+            else
+              # Keep going: one bad ping shouldn't stop the pinger or fail the run.
+              echo "::warning::$(date -u +%H:%M) health check failed"
+            fi
+            left=$(( end - $(date +%s) ))
+            if [ "$left" -gt 0 ]; then sleep $(( left < 540 ? left : 540 )); fi
+          done
+
+      - name: Start the next run
+        # Not when cancelled: that means a newer run has already taken over.
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keep-warm.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
