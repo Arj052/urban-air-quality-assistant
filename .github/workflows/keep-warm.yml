@@ -15,21 +15,35 @@ on:
       minutes:
         description: How long this run keeps pinging before handing over (for testing)
         default: '340'
-
-# Only one pinger at a time: a newer run takes over from an older one.
-concurrency:
-  group: keep-warm
-  cancel-in-progress: true
+      parent:
+        description: Run that started this one (set automatically)
+        default: ''
 
 permissions:
-  actions: write # lets the run start its successor
+  actions: write # lets the run see other runs and start its successor
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
+      # Only one pinger at a time. A new run steps aside (and passes) if another is already
+      # going, except the run that just started this one, which is about to finish.
+      - name: Check for a pinger already running
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARENT: ${{ inputs.parent }}
+        run: |
+          others=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow keep-warm.yml --status in_progress \
+            --json databaseId --jq ".[].databaseId | select(. != $GITHUB_RUN_ID and (tostring) != \"$PARENT\")")
+          if [ -n "$others" ]; then
+            echo "Another pinger is already running ($others), so this run has nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Ping the health endpoint every 9 minutes
+        if: steps.check.outputs.skip != 'true'
         env:
           URL: https://aerhaven.onrender.com/api/health
           MINUTES: ${{ inputs.minutes || '340' }}
@@ -50,8 +64,8 @@ jobs:
           done
 
       - name: Start the next run
-        # Not when cancelled: that means a newer run has already taken over.
-        if: success() || failure()
+        # Not when cancelled: someone stopped it on purpose.
+        if: (success() || failure()) && steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run keep-warm.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        run: gh workflow run keep-warm.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f parent="$GITHUB_RUN_ID"
